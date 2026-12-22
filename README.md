@@ -208,7 +208,14 @@ Birmingham, Charlotte and Denver, plus a text year for Birmingham.
 the Gregorian dates superimposed, moon glyphs on the four uposatha days, and
 a poya table on the cover. It needs `lualatex` with fontspec and TikZ, plus
 the DejaVu and Noto Sans Sinhala fonts, and falls back to writing the `.tex`
-with `--no-compile`.
+with `--no-compile`. Add `--from-date YYYY-MM-DD` to start partway through a
+year, and `--for "Name"` to print "prepared for Name" on the cover, which is
+how a copy gets made for someone else. Sites beyond the built-in ones live in
+`~/.config/pali-calendar/sites.json`:
+
+    {"maggasekha": {"label": "Maggasekha Vihara, Englewood, Colorado",
+                    "lat": 39.6316, "lon": -104.9796,
+                    "tz": "America/Denver"}}
 `validate_ics.py` parses every file back with the `icalendar` library and
 checks the event dates against the engine: 12/12 files, 50 events for 2026
 and 49 for 2027, all matching.

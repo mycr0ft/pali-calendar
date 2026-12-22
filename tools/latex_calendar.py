@@ -69,7 +69,7 @@ $sinhala
 # Cover page: title block, glyph key, poya table.
 COVER = Template(r"""
 \begin{center}
-{\sffamily\bfseries\Huge Pali Moon Calendar}\\[2mm]
+$dedication{\sffamily\bfseries\Huge Pali Moon Calendar}\\[2mm]
 {\sffamily\large $site, $year}\\[1mm]
 {\sffamily\large Buddhist era $be}\\[6mm]
 {\sffamily\small one grid per Pali lunar month, Gregorian dates superimposed}
@@ -310,13 +310,30 @@ def build(year, site, rule, from_date=None):
     return blocks, be_first, be_last, vesak, poyas
 
 
-def assemble(site, rule, blocks, be, year, source, poyas=()):
+def _tex_escape(text):
+    """Keep a caller-supplied label from being read as LaTeX."""
+    for bad, good in (("\\", r"\textbackslash{}"), ("&", r"\&"), ("%", r"\%"),
+                      ("$", r"\$"), ("#", r"\#"), ("_", r"\_"),
+                      ("{", r"\{"), ("}", r"\}"), ("~", r"\textasciitilde{}"),
+                      ("^", r"\textasciicircum{}")):
+        text = text.replace(bad, good)
+    return text
+
+
+def _cover_dedication(text):
+    if not text:
+        return ""
+    return r"{\sffamily\large prepared for %s}\\[1.5mm]" % _tex_escape(text)
+
+
+def assemble(site, rule, blocks, be, year, source, poyas=(), dedication=""):
     doc = [PREAMBLE.substitute(sinhala=_sinhala_preamble())]
     single = sum(1 for k, _ in blocks if k == "month") == 1
     cover = COVER.substitute(
         site=site.label, year=year, be=be, lat=site.lat, lon=site.lon,
         tz=site.tz, rule=rule, ruletext=RULE_TEXT[rule], source=source,
-        poyas=_poya_table(list(poyas)))
+        poyas=_poya_table(list(poyas)),
+        dedication=_cover_dedication(dedication))
     if single:
         # One month fits under the key on the same sheet; no page break.
         cover = cover.replace("\\clearpage", "\\vspace{4mm}")
@@ -373,6 +390,8 @@ def main(argv=None):
     ap.add_argument("--out", default="out/latex")
     ap.add_argument("--name", help="output stem (default pali-<year>-<site>)")
     ap.add_argument("--from-date", help="skip months whose poya is before this")
+    ap.add_argument("--for", dest="dedication", metavar="NAME",
+                    help="print 'prepared for NAME' on the cover")
     ap.add_argument("--no-compile", action="store_true")
     args = ap.parse_args(argv)
 
@@ -397,7 +416,7 @@ def main(argv=None):
     tex = assemble(site, args.rule, blocks,
                    str(be_first) if be_first == be_last
                    else "%d to %d" % (be_first, be_last),
-                   args.year, source, poyas)
+                   args.year, source, poyas, args.dedication or "")
 
     os.makedirs(args.out, exist_ok=True)
     texpath = os.path.join(args.out, stem + ".tex")
