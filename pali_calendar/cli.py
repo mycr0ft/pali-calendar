@@ -99,6 +99,10 @@ def main(argv=None):
                          % ", ".join(sorted(astro.SITES)))
     ap.add_argument("--list-sites", action="store_true",
                     help="print the known sites and exit")
+    ap.add_argument("--lat", help="with --lon and --tz: an ad-hoc site")
+    ap.add_argument("--lon", help="degrees east, negative for the Americas")
+    ap.add_argument("--tz", help="IANA zone, e.g. America/Denver")
+    ap.add_argument("--label", help="display name for an ad-hoc site")
     ap.add_argument("--format", choices=["table", "json", "ics"],
                     default="table")
     ap.add_argument("--rule", choices=["dusk", "phase"], default="dusk",
@@ -114,7 +118,14 @@ def main(argv=None):
         return
     if args.year is None:
         ap.error("year is required unless --list-sites is given")
-    site = astro.get_site(args.site)
+    if args.lat or args.lon or args.tz:
+        if not (args.lat and args.lon and args.tz):
+            ap.error("--lat, --lon and --tz must be given together")
+        site = astro.Site("custom", args.label or "custom site",
+                          args.lat, args.lon,
+                          __import__("zoneinfo").ZoneInfo(args.tz))
+    else:
+        site = astro.get_site(args.site)
     out = {
         "table": "\n".join(table(args.year, site, args.rule)) + "\n",
         "json": to_json(args.year, site, args.rule) + "\n",

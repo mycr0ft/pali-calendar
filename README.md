@@ -47,8 +47,19 @@ places a poya one civil day *before* the Sri Lankan listing, while
 the 12 poyas in a year, so a community has to pick one and keep it.
 
 Registered sites (`astro.SITES`): `colombo`, `birmingham` (America/Chicago),
-`charlotte` (America/New_York), `denver` (America/Denver). Adding a site is
-one `Site(key, label, lat, lon, ZoneInfo(...))` line; no other change.
+`charlotte` (America/New_York), `denver` (America/Denver).
+
+More sites, without touching the code:
+
+    ~/.config/pali-calendar/sites.json     # or $PALI_SITES
+    {"tallahassee": {"label": "Tallahassee, Florida",
+                     "lat": 30.4383, "lon": -84.2807,
+                     "tz": "America/New_York"}}
+
+or ad hoc on the command line:
+
+    pali-calendar 2026 --lat 33.5186 --lon -86.8104 \
+                       --tz America/Chicago --label "Birmingham vihara"
 
 A third option, for groups that want to stay in step with the mother
 country, is simply to use the Colombo dates everywhere (`--site colombo`).

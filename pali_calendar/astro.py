@@ -53,6 +53,33 @@ SITES = {
                    "39.7392", "-104.9903", ZoneInfo("America/Denver")),
 }
 
+
+def _load_user_sites():
+    """Merge extra sites from $PALI_SITES or ~/.config/pali-calendar/sites.json.
+
+    Format: {"key": {"label": "...", "lat": 33.5, "lon": -86.8,
+                     "tz": "America/Chicago"}, ...}
+    """
+    import json
+    import os
+    import sys
+    path = os.environ.get("PALI_SITES") or os.path.expanduser(
+        "~/.config/pali-calendar/sites.json")
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        for key, rec in data.items():
+            SITES[key] = Site(key, rec.get("label", key),
+                              str(rec["lat"]), str(rec["lon"]),
+                              ZoneInfo(rec["tz"]))
+    except Exception as exc:  # a broken config must not break the calendar
+        print("pali-calendar: ignoring %s (%s)" % (path, exc), file=sys.stderr)
+
+
+_load_user_sites()
+
 DEFAULT_SITE = SITES["colombo"]
 
 # Backwards-compatible aliases for the Sri Lankan baseline.
