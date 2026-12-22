@@ -1,7 +1,7 @@
-"""Sri Lankan lunisolar calendar engine with Pali naming.
+"""Lunisolar calendar engine with Pali naming, localized by site.
 
-Conventions implemented (validated against the official Gazette poya lists
-for 2025 and 2026 — see tests_gazette.py and README):
+Conventions implemented and validated against the official Sri Lankan
+Gazette poya lists for 2025–2026 (see tests_gazette.py and README):
 
 - Amanta lunations (new moon to new moon), named by the sidereal rasi
   (Lahiri ayanamsha) the sun occupies at the opening new moon — the rule
@@ -9,21 +9,37 @@ for 2025 and 2026 — see tests_gazette.py and README):
 - Adhikamasa: a lunation in which the sun makes no sidereal rasi ingress
   is Adika; it takes the name of the following lunation and precedes it.
   (2026: "Adika Jettha" = the Gazette's "Adhi Poson", May 30.)
-- Uposatha civil date: the last Sri Lanka civil date whose Colombo sunset
-  falls within the target tithi ("poya at dusk" rule).  This reproduces
-  every official Gazette poya date of 2025–2026 (25/25, including Duruthu
-  2026-01-03); KNOWN_DEVIATIONS records any future exception.  A target
-  tithi present at no sunset (compressed tithi) is observed on the date
-  containing it.
 - Buddhist era: BE = CE + 543, rolling to +544 at the Vesakha poya
   (Sri Lankan convention; the 2026 desk calendar prints "BE 2569-2570").
 - Vassa: from the day after the Asalha poya through the Assayuja poya.
+
+Localization.  The tithi and the four phase instants are geocentric, so
+they are identical everywhere; what varies is which CIVIL DATE gets the
+observance.  Two policies are provided:
+
+  rule="dusk" (default)  the last local civil date whose sunset at the
+      site falls within the target tithi.  This is the Sri Lankan rule
+      (at Colombo it reproduces all 25 Gazette poyas of 2025–2026,
+      including Duruthu 2026-01-03) applied with the site's own sunset.
+      Because US sunsets fall ~12 h after Colombo's, this usually places
+      a poya one civil day earlier than the Sri Lankan listing.
+
+  rule="phase"  the local civil date containing the astronomical phase
+      instant (full moon for poya, first/last quarter for the 8th days,
+      new moon for amavasya).  This is how most US almanacs and many
+      Western sitting groups read the moon.
+
+An observance site is an astro.Site (astro.SITES: colombo, birmingham,
+charlotte, denver).  The default site is Colombo, the Sri Lankan
+baseline.
 
 Astronomy via PyEphem (pali_calendar.astro), the same library as
 github.com/mycr0ft/moon.
 """
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from functools import lru_cache
+from typing import Optional
 
 from . import astro, names
 
@@ -31,6 +47,8 @@ from . import astro, names
 # the PyEphem backend: the rule reproduces all 25 official poyas of
 # 2025–2026 exactly, including Duruthu 2026-01-03.
 KNOWN_DEVIATIONS = {}
+
+RULES = ("dusk", "phase")
 
 
 @dataclass
@@ -40,14 +58,14 @@ class Lunation:
     new_moon_utc: datetime
     full_moon_utc: datetime
     closing_new_moon_utc: datetime  # amavasya ending the lunation
-    poya_date: date            # civil date of the full-moon uposatha
+    poya_date: Optional[date] = None  # civil date of the full-moon uposatha
     rasi_in: int = -1
     rasi_out: int = -1
 
 
 @dataclass
 class Uposatha:
-    date: date                 # Sri Lanka civil date
+    date: date                 # local civil date at the observance site
     month: str                 # Pali month name of the enclosing lunation
     kind: str                  # text from names.UPOSATHA_TITHIS
     tithi: int
@@ -58,8 +76,8 @@ def _sid(longitude, dt):
 
 
 # Sidereal rasi index (0 = Mesha/Aries) of the new moon that opens the
-# lunation -> Pali month name.  This is the naming rule the official Sri
-# Lankan lists actually follow (the moon need not sit in the eponymous
+# lunation -> Pali month name.  This is the naming rule the official
+# Sri Lankan lists actually follow (the moon need not sit in the eponymous
 # nakshatra at the full-moon instant).
 RASI_TO_MONTH = {
     0: "Vesākha",
@@ -86,12 +104,12 @@ def _rasi(dt):
     return int(_sid(sl, dt) // 30.0)
 
 
-def _dusk_tithis(start_date, end_date):
-    """{civil date: tithi at Colombo sunset} over the inclusive date range."""
+def _dusk_tithis(start_date, end_date, site=astro.DEFAULT_SITE):
+    """{civil date: tithi at the site's sunset} over the inclusive range."""
     out = {}
     d = start_date
     while d <= end_date:
-        th, _ = astro.tithi_at_sunset(d)
+        th, _ = astro.tithi_at_sunset(d, site)
         out[d] = th
         d += timedelta(days=1)
     return out
@@ -100,9 +118,10 @@ def _dusk_tithis(start_date, end_date):
 def _uposatha_dates(dusk):
     """[(date, tithi)] uposatha observances from the dusk-tithi series.
 
-    An observance is the LAST date whose Colombo sunset falls within the
-    target tithi.  A tithi skipped at dusk (compressed tithi spanning no
-    sunset) is observed on the date containing it, i.e. the following date.
+    An observance is the LAST date whose sunset at the observance site
+    falls within the target tithi.  A tithi skipped at dusk (compressed
+    tithi spanning no sunset) is observed on the date containing it, i.e.
+    the following date.
     """
     targets = names.UPOSATHA_TITHIS
     dates = sorted(dusk)
@@ -121,27 +140,22 @@ def _uposatha_dates(dusk):
     return out
 
 
-def _enclosing_lunation(d, lunations):
+def _enclosing_lunation(d, lunations, site=astro.DEFAULT_SITE):
     for l in lunations:
-        lo = l.new_moon_utc.astimezone(astro.SL_TZ).date()
-        hi = l.closing_new_moon_utc.astimezone(astro.SL_TZ).date()
+        lo = l.new_moon_utc.astimezone(site.tz).date()
+        hi = l.closing_new_moon_utc.astimezone(site.tz).date()
         if lo <= d <= hi:
             return l
     return None
 
 
-def events_for_year(ce_year):
-    """(lunations, uposathas) whose poya/uposatha dates fall in ce_year."""
+def _lunations_for_year(ce_year, site=astro.DEFAULT_SITE):
+    """Lunations (astronomy + Pali names + adhikamasa) around ce_year."""
     tstart = datetime(ce_year - 1, 10, 1, tzinfo=astro.UTC)
     tend = datetime(ce_year + 1, 2, 20, tzinfo=astro.UTC)
     ev = astro.moon_phase_events(tstart, tend)
     news = [t for t, p in ev if p == 0]
     fulls = [t for t, p in ev if p == 2]
-
-    dusk = _dusk_tithis(tstart.astimezone(astro.SL_TZ).date() - timedelta(days=2),
-                        tend.astimezone(astro.SL_TZ).date() + timedelta(days=2))
-    obs = _uposatha_dates(dusk)
-    full_obs = [d for d, th in obs if th == 14]
 
     lunations = []
     for f in fulls:
@@ -151,18 +165,11 @@ def events_for_year(ce_year):
             continue  # enclosing new moons outside the search window
         prev_nm = max(prevs)
         next_nm = min(nexts)
-        lo = prev_nm.astimezone(astro.SL_TZ).date()
-        hi = next_nm.astimezone(astro.SL_TZ).date()
-        poya = full_obs and max((d for d in full_obs if lo <= d <= hi),
-                                default=None)
-        if poya is None:  # defensive; _uposatha_dates handles ksaya
-            poya = f.astimezone(astro.SL_TZ).date()
         lunations.append(Lunation(
             name=_month_name(prev_nm), adika=False,
             new_moon_utc=prev_nm,
             full_moon_utc=f,
             closing_new_moon_utc=next_nm,
-            poya_date=poya,
             rasi_in=_rasi(prev_nm), rasi_out=_rasi(next_nm)))
 
     for i, lun in enumerate(lunations[:-1]):
@@ -170,13 +177,44 @@ def events_for_year(ce_year):
             nxt = lunations[i + 1]
             lun.adika = True
             lun.name = "Ādika " + nxt.name.replace("Ādika ", "")
+    return lunations
 
-    ups = []
-    for d, th in obs:
-        lun = _enclosing_lunation(d, lunations)
-        if lun is not None:
-            ups.append(Uposatha(date=d, month=lun.name,
-                                kind=names.UPOSATHA_TITHIS[th], tithi=th))
+
+def _compute(ce_year, site, rule):
+    lunations = _lunations_for_year(ce_year, site)
+
+    if rule == "phase":
+        for l in lunations:
+            l.poya_date = site.local_date(l.full_moon_utc)
+        ups = []
+        for l in lunations:
+            q_wax = astro.next_phase(l.new_moon_utc, 1)   # first quarter
+            q_wan = astro.next_phase(l.full_moon_utc, 3)  # last quarter
+            for dt, th in ((q_wax, 7), (l.full_moon_utc, 14),
+                           (q_wan, 22), (l.closing_new_moon_utc, 29)):
+                ups.append(Uposatha(date=site.local_date(dt), month=l.name,
+                                    kind=names.UPOSATHA_TITHIS[th], tithi=th))
+    else:  # dusk
+        tstart = datetime(ce_year - 1, 10, 1, tzinfo=astro.UTC)
+        tend = datetime(ce_year + 1, 2, 20, tzinfo=astro.UTC)
+        dusk = _dusk_tithis(tstart.astimezone(site.tz).date() - timedelta(days=2),
+                            tend.astimezone(site.tz).date() + timedelta(days=2),
+                            site)
+        obs = _uposatha_dates(dusk)
+        full_obs = [d for d, th in obs if th == 14]
+        for l in lunations:
+            lo = l.new_moon_utc.astimezone(site.tz).date()
+            hi = l.closing_new_moon_utc.astimezone(site.tz).date()
+            poya = max((d for d in full_obs if lo <= d <= hi), default=None)
+            if poya is None:  # defensive; _uposatha_dates handles ksaya
+                poya = l.full_moon_utc.astimezone(site.tz).date()
+            l.poya_date = poya
+        ups = []
+        for d, th in obs:
+            lun = _enclosing_lunation(d, lunations, site)
+            if lun is not None:
+                ups.append(Uposatha(date=d, month=lun.name,
+                                    kind=names.UPOSATHA_TITHIS[th], tithi=th))
 
     lunations = [l for l in lunations if l.poya_date.year == ce_year]
     ups = sorted([u for u in ups if u.date.year == ce_year],
@@ -184,23 +222,43 @@ def events_for_year(ce_year):
     return lunations, ups
 
 
-def buddhist_era(d):
+@lru_cache(maxsize=64)
+def _cached(ce_year, site_key, rule):
+    return _compute(ce_year, astro.SITES[site_key], rule)
+
+
+def events_for_year(ce_year, site=astro.DEFAULT_SITE, rule="dusk"):
+    """(lunations, uposathas) whose poya/uposatha dates fall in ce_year.
+
+    Civil dates are those of `site` (default Colombo, the Sri Lankan
+    baseline); the astronomical instants are geocentric and identical
+    everywhere.  `rule` is "dusk" (Gazette-validated sun-at-sunset rule,
+    localized) or "phase" (local civil date of the phase instant).
+    """
+    if rule not in RULES:
+        raise ValueError("rule must be one of %s, not %r" % (RULES, rule))
+    if astro.SITES.get(site.key) == site:
+        return _cached(ce_year, site.key, rule)
+    return _compute(ce_year, site, rule)
+
+
+def buddhist_era(d, site=astro.DEFAULT_SITE, rule="dusk"):
     """Sri Lankan BE for a civil date: CE+543, +544 from the Vesakha poya."""
     y = d.year
-    luns, _ = events_for_year(y)
+    luns, _ = events_for_year(y, site, rule)
     vesak = next(l for l in luns if l.name == "Vesākha")
     return y + 544 if d >= vesak.poya_date else y + 543
 
 
-def table(ce_year):
-    luns, ups = events_for_year(ce_year)
+def table(ce_year, site=astro.DEFAULT_SITE, rule="dusk"):
+    luns, ups = events_for_year(ce_year, site, rule)
     by_date = {l.poya_date: l for l in luns}
     vesak = next((l for l in luns if l.name == "Vesākha"), None)
     asalha = next((l for l in luns if l.name == "Āsāḷha"), None)
     assayuja = next((l for l in luns if l.name == "Assayuja"), None)
     rows = []
     for u in ups:
-        be = buddhist_era(u.date)
+        be = buddhist_era(u.date, site, rule)
         tag = ""
         lun = by_date.get(u.date)
         if lun is not None:

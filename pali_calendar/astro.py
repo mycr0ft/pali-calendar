@@ -3,27 +3,62 @@
 Built on PyEphem 4.x, the same library as github.com/mycr0ft/moon (the
 standalone moon-phase CLI this calendar extends).
 
-All civil-date decisions are made in Sri Lanka Time (UTC+5:30), with
-sunrise/sunset computed geometrically (no refraction) for Colombo.
+The tithi and the four phase instants are geocentric and therefore
+location-independent.  What varies by place is the CIVIL DATE: the poya
+rule keys on the local sunset, so each observance site needs its own
+observer (latitude, longitude, time zone).  `Site` bundles those three
+and `SITES` holds the registered profiles — Colombo for the Sri Lankan
+baseline, plus the US centres.
 
 Tithi: the number of full 12-degree elongation steps the moon is east
 of the sun (0 = new, 14 = full, 29 = last day of the dark half),
-computed from apparent geocentric ecliptic longitudes.  PyEphem's
-builtin previous_/next_ functions locate the four phase instants.
+computed from apparent geocentric ecliptic longitudes.
 """
 import math
+from dataclasses import dataclass
+from datetime import date as _date
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import ephem
 
-SL_TZ = ZoneInfo("Asia/Colombo")
 UTC = timezone.utc
-
 DEG = 180.0 / math.pi
 
-COLOMBO_LAT = "6.9271"
-COLOMBO_LON = "79.8612"
+
+@dataclass(frozen=True)
+class Site:
+    """An observance location: where the sun sets, and in which civil day."""
+    key: str          # CLI handle, e.g. "birmingham"
+    label: str        # human label
+    lat: str          # degrees, north positive
+    lon: str          # degrees, east positive
+    tz: ZoneInfo
+
+    def local_date(self, dt):
+        return dt.astimezone(self.tz).date()
+
+    def local_str(self, dt, fmt="%Y-%m-%d %H:%M %Z"):
+        return dt.astimezone(self.tz).strftime(fmt)
+
+
+SITES = {
+    "colombo": Site("colombo", "Colombo, Sri Lanka",
+                    "6.9271", "79.8612", ZoneInfo("Asia/Colombo")),
+    "birmingham": Site("birmingham", "Birmingham, Alabama",
+                       "33.5186", "-86.8104", ZoneInfo("America/Chicago")),
+    "charlotte": Site("charlotte", "Charlotte, North Carolina",
+                      "35.2271", "-80.8431", ZoneInfo("America/New_York")),
+    "denver": Site("denver", "Denver, Colorado",
+                   "39.7392", "-104.9903", ZoneInfo("America/Denver")),
+}
+
+DEFAULT_SITE = SITES["colombo"]
+
+# Backwards-compatible aliases for the Sri Lankan baseline.
+SL_TZ = DEFAULT_SITE.tz
+COLOMBO_LAT = DEFAULT_SITE.lat
+COLOMBO_LON = DEFAULT_SITE.lon
 
 # Lahiri (chitrapaksha) ayanamsha: 23.853107 deg at J2000,
 # precession rate about 50.29 arcsec per year.  Adequate to
@@ -31,6 +66,15 @@ COLOMBO_LON = "79.8612"
 LAHIRI_J2000 = 23.853107
 LAHIRI_RATE = 50.290966 / 3600.0  # degrees per mean year
 EPOCH_J2000 = datetime(2000, 1, 1, 12, tzinfo=UTC)
+
+
+def get_site(key):
+    """Site by key; raises KeyError with the valid keys listed."""
+    try:
+        return SITES[key]
+    except KeyError:
+        raise KeyError("unknown site %r; known: %s"
+                       % (key, ", ".join(sorted(SITES)))) from None
 
 
 def _to_utc(dt):
@@ -47,10 +91,10 @@ def _from_ephem(ed):
     return ed.datetime().replace(tzinfo=UTC)
 
 
-def _colombo_observer():
+def _observer(site):
     obs = ephem.Observer()
-    obs.lat = COLOMBO_LAT
-    obs.lon = COLOMBO_LON
+    obs.lat = site.lat
+    obs.lon = site.lon
     obs.elevation = 0
     obs.pressure = 0.0  # geometric rise/set, no refraction
     return obs
@@ -116,27 +160,29 @@ def moon_phase_events(start_dt, end_dt):
     return events
 
 
-def sunrise_sunset(day):
-    """(sunrise, sunset) as aware UTC datetimes for a Sri Lanka civil date
-    (datetime.date or datetime).  Geometric, no refraction."""
-    from datetime import date as _date
-    if isinstance(day, _date) and not isinstance(day, datetime):
-        local0 = datetime(day.year, day.month, day.day, tzinfo=SL_TZ)
+def sunrise_sunset(day, site=DEFAULT_SITE):
+    """(sunrise, sunset) as aware UTC datetimes for a civil date at a site.
+    Geometric, no refraction; DST handled by the site's zoneinfo."""
+    if isinstance(day, datetime):
+        local0 = day.astimezone(site.tz).replace(
+            hour=0, minute=0, second=0, microsecond=0)
+    elif isinstance(day, _date):
+        local0 = datetime(day.year, day.month, day.day, tzinfo=site.tz)
     else:
-        local0 = day.astimezone(SL_TZ).replace(hour=0, minute=0,
-                                               second=0, microsecond=0)
-    obs = _colombo_observer()
-    obs.date = ephem.Date((local0 - timedelta(hours=5, minutes=30))
-                          .strftime("%Y/%m/%d %H:%M:%S"))  # UTC midnight
-    sun = ephem.Sun()
-    rise = _from_ephem(obs.next_rising(sun))
-    sett = _from_ephem(obs.next_setting(sun))
+        raise TypeError("day must be date or datetime, not %r" % (day,))
+    stamp = ephem.Date(local0.astimezone(UTC).strftime("%Y/%m/%d %H:%M:%S"))
+    obs = _observer(site)
+    obs.date = stamp
+    rise = _from_ephem(obs.next_rising(ephem.Sun()))
+    obs2 = _observer(site)
+    obs2.date = stamp
+    sett = _from_ephem(obs2.next_setting(ephem.Sun()))
     return rise, sett
 
 
-def tithi_at_sunset(day):
-    """(tithi index, sunset UTC) for Colombo sunset on a civil date."""
-    _, sett = sunrise_sunset(day)
+def tithi_at_sunset(day, site=DEFAULT_SITE):
+    """(tithi index, sunset UTC) at a site's sunset on a civil date."""
+    _, sett = sunrise_sunset(day, site)
     return tithi(sett), sett
 
 
