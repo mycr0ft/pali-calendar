@@ -9,7 +9,8 @@ description = "Sri Lankan Buddhist lunisolar calendar (Pali naming, uposatha day
 authors = [
     {name = "Jon R. Fox", email = "jon.fox@drfox.com"},
 ]
-license = "MPL-2.0"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
     "ephem>=4.0",

@@ -21,3 +21,4 @@ for path in sorted(glob.glob("out/*.ics")):
         ok = False
     print("%-34s %2d events  %s" % (path, len(events), status))
 print("ALL ICS VALID" if ok else "FAILURES PRESENT")
+raise SystemExit(0 if ok else 1)

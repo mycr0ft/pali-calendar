@@ -49,7 +49,8 @@ for name, (mon, day) in listed.items():
         bad.append((name, "%s %s" % (mon, day), dusk[name].isoformat()))
 print("dusk rows checked:", len(listed), "mismatches:", bad or "none")
 
-# --- em-dash census -------------------------------------------------------
+# --- verdict --------------------------------------------------------------
+fail = bool(bad) or appendix != engine or not listed
 for path in ("README.md", "CALENDAR_CALCULATIONS.md"):
     with open(path, encoding="utf-8") as _fh:
         txt = _fh.read()
@@ -57,3 +58,8 @@ for path in ("README.md", "CALENDAR_CALCULATIONS.md"):
     print("%s: em-dashes %d" % (path, len(hits)))
     for h in hits[:12]:
         print("   ", h.strip()[:110])
+    if hits:
+        fail = True
+
+print("DOCS OK" if not fail else "DOCS FAILURES PRESENT")
+sys.exit(1 if fail else 0)

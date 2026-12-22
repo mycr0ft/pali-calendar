@@ -47,6 +47,16 @@ own longitude and you get your own dates.
 Astronomy is by PyEphem 4.x, the same library as the standalone moon-phase
 CLI at github.com/mycr0ft/moon.
 
+## Install
+
+    git clone https://github.com/mycr0ft/pali-calendar
+    cd pali-calendar
+    python -m venv .venv && .venv/bin/pip install .
+
+The only runtime dependency is PyEphem. With the package installed the
+`pali-calendar` command is on the path; from a checkout,
+`.venv/bin/python -m pali_calendar.cli 2026` works too.
+
 ## Usage
 
     pali-calendar --list-sites
@@ -207,4 +217,9 @@ placed before it.)
 
 ## License
 
-MPL-2.0
+MIT. See [LICENSE](LICENSE). Use it, fork it, ship it in your own calendar
+app; if you improve the astronomy or add a site, send it back.
+
+The astronomical ground truth is not covered by this licence: the official
+poya dates used as the test corpus are Sri Lankan government publications,
+and PyEphem is Brandon Rhodes's MIT-licensed library.

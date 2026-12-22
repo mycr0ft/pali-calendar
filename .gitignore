@@ -1,4 +1,12 @@
 .venv/
-__.pycache__/
+__pycache__/
+*.pyc
 *.egg-info/
+build/
+dist/
+
+# Generated calendars
 out/
+
+# JPL DE421 ephemeris: not used by the PyEphem backend, download on demand
+de421.bsp
