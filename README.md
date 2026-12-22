@@ -1,25 +1,56 @@
 # pali-calendar
 
-Sri Lankan Buddhist lunisolar calendar with Pali naming: computes the four
-uposatha days of each lunation (new moon, both 8th-day quarter moons, and
-the full-moon poya) entirely from astronomical first principles, then
-labels them with the traditional Pali month names and the Sri Lankan
-Buddhist Era year count. Works for any observance site — Colombo for the
-Sri Lankan baseline, or a US centre that keeps its own local days.
+A Sri Lankan Buddhist lunisolar calendar with Pali naming. It computes the
+four uposatha days of each lunar month (the two eighth days, the full
+moon, and the new moon) from astronomical first principles, names the
+months in Pali, and counts the years in the Sri Lankan Buddhist Era. It
+works at any observance site: Colombo for the Sri Lankan baseline, or an
+American centre that keeps its own local days.
 
-Validated against the official Sri Lankan Gazette poya lists: 25/25 full
-moon poyas of 2025 and 2026 match exactly in date AND month name,
-including the 2026 Ādika Jeṭṭha intercalary month (the Gazette's
-"Adhi Poson", May 30 2026) and the BE 2569→2570 roll at the Vesākha poya
-of 2026-05-01.
+How the dates are derived, in full, is in
+[CALENDAR_CALCULATIONS.md](CALENDAR_CALCULATIONS.md).
 
-Astronomy is by PyEphem 4.x — the same library as the standalone
-moon-phase CLI at github.com/mycr0ft/moon.
+## Who this is for
+
+For members of the Sri Lankan diaspora, the poya calendar is inherited.
+The dates printed in Colombo are the dates the community keeps, and a
+calendar that agrees with that list is doing its job.
+
+For those of us with no familial tie to Sri Lanka (some communities in
+the US call themselves sutta-vedanns), the inheritance is not available.
+What is available is the tradition's own method and the sky over the
+place where we actually sit. Two things have to be right: the Pali month
+names, so an observance is identifiable as Vesākha and not "the May full
+moon", and a Vesak fixed by rule rather than by almanac convenience.
+
+These are not in conflict. The Sri Lankan list is itself the output of a
+rule: name the lunar month by the sun's sidereal position, and put the
+observance on the day the moon is full at dusk. Apply that rule at your
+own longitude and you get your own dates.
+
+## What it computes
+
+- Four uposatha days per lunation: 8th waxing, full moon, 8th waning, new
+  moon.
+- Pali month names, with the intercalary month marked as *Ādika X*.
+- The Buddhist Era year, rolling at the Vesākha poya rather than on
+  January 1.
+- The vassa boundaries: the Āsāḷha poya and the Assayuja pavāraṇā.
+- Output as a text table, JSON, or an importable .ics calendar.
+
+## Status
+
+    official Sri Lankan Gazette poyas, 2025–2026     25/25 exact (date and name)
+    timeanddate.com Birmingham 2026, rule=phase      50/50 exact (all four phases)
+    .ics round trip, 2026 and 2027, three sites      12/12 files, event for event
+
+Astronomy is by PyEphem 4.x, the same library as the standalone moon-phase
+CLI at github.com/mycr0ft/moon.
 
 ## Usage
 
     pali-calendar --list-sites
-    pali-calendar 2026                            # Colombo baseline
+    pali-calendar 2026                              # Colombo baseline
     pali-calendar 2026 --site birmingham --rule phase
     pali-calendar 2026 --site denver --format ics
     pali-calendar 2026 --site charlotte --format json
@@ -33,79 +64,119 @@ Library API:
 ## Localization
 
 The tithi and the four phase instants are geocentric, so they are the same
-everywhere; a place only determines which CIVIL DATE carries the
-observance. Two policies are provided:
+everywhere. A place only decides which civil date carries the observance.
 
 | rule | how the civil date is chosen |
 |---|---|
-| `dusk` (default) | the last local civil date whose sunset at the site falls inside the target tithi — the Sri Lankan rule, applied with the local sunset. At Colombo this is the Gazette-validated rule. |
-| `phase` | the local civil date containing the astronomical phase instant: full moon for the poya, first/last quarter for the 8th days, new moon for amavasya. This is how US almanacs and most Western sitting groups read the moon. |
+| `dusk` (default) | the last local civil date whose sunset at the site falls inside the target tithi. This is the Sri Lankan rule, applied with the local sunset. At Colombo it is the Gazette-validated rule. |
+| `phase` | the local civil date containing the astronomical phase instant: full moon for the poya, first or last quarter for the eighth days, new moon for amavasya. This is what timeanddate, the US Naval Observatory and printed almanacs give. |
 
-Because a US sunset falls roughly 12 hours after Colombo's, `dusk` usually
-places a poya one civil day *before* the Sri Lankan listing, while
-`phase` usually agrees with it. They disagree with each other on 8–10 of
-the 12 poyas in a year, so a community has to pick one and keep it.
+Colombo's sunset falls near 12:45 UTC and a US sunset near 00:30 UTC the
+following day, roughly twelve hours later, so by the time the sun sets in
+Alabama the tithi has usually advanced by one. That is why `dusk` lands a
+day before the Sri Lankan listing about half the time, while `phase`
+usually agrees with it.
 
-Registered sites (`astro.SITES`): `colombo`, `birmingham` (America/Chicago),
-`charlotte` (America/New_York), `denver` (America/Denver).
+2026 at your three centres, poyas compared with the Colombo list:
 
-More sites, without touching the code:
+    site         rule    poyas differing from Colombo
+    birmingham   dusk    6 of 13
+    birmingham   phase   2 of 13
+    charlotte    dusk    6 of 13
+    charlotte    phase   4 of 13
+    denver       dusk    6 of 13
+    denver       phase   2 of 13
 
-    ~/.config/pali-calendar/sites.json     # or $PALI_SITES
+Counting all four uposatha days instead of only the poyas, `phase` at
+Birmingham differs from the Colombo list on 10 of 50 dates, `dusk` on 24
+of 50.
+
+**Choosing.** If you observe with timeanddate or a printed almanac, use
+`phase`: you get the days you already keep, with Pali names, a
+rule-derived Vesak, the vassa marked, and the BE roll at the right poya.
+If your practice is to keep the observance at your own dusk, use `dusk`:
+you get the evening on which the moon rises full as your sun goes down.
+The two disagree on 8 of the 13 poyas in 2026 at Birmingham, so a
+community should pick one and keep it.
+
+A third option, for groups that stay deliberately in step with the mother
+country, is to use the Colombo dates outright: `--site colombo`.
+
+### Adding sites
+
+Registration is one line in `astro.SITES`, or no code at all:
+
+    ~/.config/pali-calendar/sites.json    # or $PALI_SITES
     {"tallahassee": {"label": "Tallahassee, Florida",
                      "lat": 30.4383, "lon": -84.2807,
                      "tz": "America/New_York"}}
 
-or ad hoc on the command line:
+or ad hoc for a single run:
 
     pali-calendar 2026 --lat 33.5186 --lon -86.8104 \
                        --tz America/Chicago --label "Birmingham vihara"
 
-A third option, for groups that want to stay in step with the mother
-country, is simply to use the Colombo dates everywhere (`--site colombo`).
+Registered sites: `colombo`, `birmingham` (America/Chicago), `charlotte`
+(America/New_York), `denver` (America/Denver).
 
 ### 2026 poya comparison
 
-`tools/compare_sites.py 2026` prints the full grid. Summary: of 78
-site-rule cells, 26 differ from Colombo; `dusk` vs `phase` disagree on
-8 poyas at Birmingham and Denver, 10 at Charlotte. Two 2026 rows illustrate
+`tools/compare_sites.py 2026` prints the full grid. Two rows illustrate
 the split:
 
     month      colombo     bham dusk   bham phase
     Phussa     2026-01-03  2026-01-02  2026-01-03
     Vesākha    2026-05-01  2026-04-30  2026-05-01
 
+## Getting Vesak right
+
+Vesak is the poya of the lunation named Vesākha: the one whose opening new
+moon has the sun in Mesha, sidereal Aries. Three things follow.
+
+It is not "the first full moon in May". Across 1900–2100 the Vesakha poya
+falls between 29 April (1904) and 31 May (2083), and 12 of those 201 years
+put it in April.
+
+2026 has two full moons in May, on the 1st and the 31st. Vesak is the
+first; the second is Ādika Jeṭṭha, which the Sri Lankan list prints as
+Adhi Poson.
+
+In the years with an intercalary Vesākha (1907, 1926, 1953, 1972, 1991,
+2010, then 2037, 2056, 2083) there are two lunations that would both be
+called Vesākha. The first is Ādika Vesākha, the second is Vesak. In 2083
+Ādika Vesākha falls on 1 May and Vesak on 31 May, which is exactly where
+"the first full moon in May" gets the chief observance of the year wrong.
+
+The Buddhist Era rolls at Vesak, not on 1 January, which is why the Sri
+Lankan desk calendar prints "BE 2569 – 2570" for 2026.
+
 ## Generating calendars
 
-    python tools/build_calendars.py out     # .ics + text for 2026–2027
-    python tools/validate_ics.py            # parse them back and compare
+    python tools/build_calendars.py out     # .ics + text, 2026 and 2027
+    python tools/validate_ics.py            # re-parse and compare
+    python tools/compare_sites.py 2026      # site and rule comparison grid
 
 `build_calendars.py` writes `out/pali-<year>-<site>-<rule>.ics` for
 Birmingham, Charlotte and Denver, plus a text year for Birmingham.
-`validate_ics.py` re-parses every file with the `icalendar` library and
-checks the event dates against the engine — currently 12/12 files, 50
-events (2026) and 49 (2027) each, all matching.
+`validate_ics.py` parses every file back with the `icalendar` library and
+checks the event dates against the engine: 12/12 files, 50 events for 2026
+and 49 for 2027, all matching.
 
 ## Conventions
 
-- **Amanta lunations** (new moon to new moon). A lunation is named by the
-  sidereal rasi (Lahiri ayanamsha) the sun occupies at the *opening* new
-  moon — the rule the official lists actually follow; the moon need not sit
-  in the eponymous nakshatra at the full-moon instant.
-
+- **Amanta lunations**, new moon to new moon. A month is named by the
+  sidereal rasi the sun holds at the *opening* new moon, on the Lahiri
+  ayanamsha. The moon need not sit in the eponymous nakshatra at the
+  full-moon instant.
 - **Adhikamasa.** A lunation in which the sun makes no sidereal rasi
-  ingress takes the following month's name, prefixed "Ādika".
-
-- **Poya civil date = observation at dusk.** Each uposatha falls on the
-  last local civil date whose sunset lies within the target tithi
-  (elongation step of 12°; tithi 14 = full). A compressed tithi
-  (present at no sunset; cf. 2027-05-06) is observed on the date
-  containing it.
-
-- **Buddhist Era.** BE = CE + 543, rolling to +544 at the Vesākha poya —
-  the Sri Lankan convention (the 2026 desk calendar prints
-  "BE 2569 – 2570"). Vesākha, not January 1, is the BE new year.
-
+  ingress takes the following month's name, prefixed Ādika, and precedes
+  it.
+- **Poya at dusk.** The observance falls on the last local civil date
+  whose sunset lies within the target tithi (elongation step of 12°;
+  tithi 14 is the full moon). A tithi current at no sunset is observed on
+  the date containing it.
+- **Buddhist Era.** BE = CE + 543, rolling to +544 at the Vesākha poya.
+  Vesākha, not January 1, is the BE new year.
 - **Vassa.** From the day after the Āsāḷha poya through the Assayuja
   poya (pavāraṇā); both are tagged in the table output. Under `phase` the
   vassa boundary moves with the local poya dates, as it should.
@@ -113,20 +184,26 @@ events (2026) and 49 (2027) each, all matching.
 ## Validation
 
 `tests_gazette.py` compares computed poyas against the official corpus
-(Gazette Extraordinary 2025-05-27 eOG 05-0185; 2026 desk calendar
-"BE 2569 – 2570" from gazette.lk / moha.gov.lk):
+(Gazette Extraordinary 2025-05-27, eOG 05-0185; the 2026 desk calendar
+"BE 2569 – 2570" from gazette.lk and moha.gov.lk):
 
     25/25 official poya dates+names match.
 
-KNOWN_DEVIATIONS in calendar.py is currently empty: with PyEphem the dusk
-rule reproduces every official date, including Duruthu 2026-01-03.
+`KNOWN_DEVIATIONS` in `calendar.py` is empty: the dusk rule reproduces
+every official date, including Duruthu 2026-01-03.
 
-## Pali month names
+## Pali month names and their Sinhala equivalents
 
-    Citta Vesākha Jeṭṭha Āsāḷha Sāvaṇa Poṭṭhapāda
-    Assayuja Kattika Māgasira Phussa Māgha Phagguṇa
+    Pali      Phussa   Māgha   Phagguṇa  Citta    Vesākha  Jeṭṭha
+    Sinhala   Duruthu  Navam   Medin     Bak      Vesak    Poson
 
-(Ādika X = intercalary copy of X, placed before it.)
+    Pali      Āsāḷha   Sāvaṇa  Poṭṭhapāda  Assayuja  Kattika  Māgasira
+    Sinhala   Esala    Nikini  Binara      Vap       Il       Unduvap
+
+The four early-year Sinhala names are a separate naming series, which is
+why a Pali-named calendar and a Sri Lankan poya list look mismatched
+before Vesak even when the dates agree. (Ādika X = intercalary copy of X,
+placed before it.)
 
 ## License
 
