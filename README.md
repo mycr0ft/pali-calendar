@@ -36,7 +36,8 @@ own longitude and you get your own dates.
 - The Buddhist Era year, rolling at the Vesākha poya rather than on
   January 1.
 - The vassa boundaries: the Āsāḷha poya and the Assayuja pavāraṇā.
-- Output as a text table, JSON, or an importable .ics calendar.
+- Output as a text table, JSON, or an importable .ics calendar, and a
+  one line report of the current day in both calendars.
 
 ## Status
 
@@ -64,6 +65,33 @@ The only runtime dependency is PyEphem. With the package installed the
     pali-calendar 2026 --site birmingham --rule phase
     pali-calendar 2026 --site denver --format ics
     pali-calendar 2026 --site charlotte --format json
+
+## What day is it
+
+With no arguments the command answers the everyday question, printing the
+same day in both calendars for the observance site:
+
+    $ pali-calendar
+    Colombo, Sri Lanka, 2026-12-22 (site colombo, Asia/Colombo, rule dusk)
+
+    Gregorian      Tuesday, 22 December 2026
+    Pali           Māgasira (Unduvap), waxing 14 (tithi 14 of 30)
+    Moon           waxing, full moon tomorrow
+    Lunation       9 Dec 2026 to 8 Jan 2027, poya 23 Dec 2026
+    Buddhist era   2570
+    Next uposatha  Wed 23 Dec 2026 (tomorrow): ○ pāṭimokkha uposatha, full moon (poya)
+
+`--today` forces the day report and `--date YYYY-MM-DD` asks for another
+day; both honour `--site`, `--rule`, `--lat/--lon/--tz` and `--format`.
+Today is resolved in the site's own zone, so the same command gives the
+right answer in Colombo and in Alabama.
+
+    pali-calendar --today --site huntsville
+    pali-calendar --date 2027-05-19 --site colombo --format json
+
+The JSON form carries the fields a program needs: lunar day, pakkha, tithi,
+the enclosing lunation, the poya date, the Buddhist Era year, and the Sinhala
+script spelling of the month (`pali_month_script`).
 
 Library API:
 
@@ -131,6 +159,12 @@ Registered sites: `colombo`, `birmingham` (America/Chicago), `charlotte`
 
 ### 2026 poya comparison
 
+`tests_date.py` re-derives every field of the day report straight from the
+engine for every date of 2026 and 2027 at two sites under both rules, and
+fails if any field drifts:
+
+    29596 checks, 0 failures
+
 `tools/compare_sites.py 2026` prints the full grid. Two rows illustrate
 the split:
 
@@ -165,9 +199,16 @@ Lankan desk calendar prints "BE 2569 – 2570" for 2026.
     python tools/build_calendars.py out     # .ics + text, 2026 and 2027
     python tools/validate_ics.py            # re-parse and compare
     python tools/compare_sites.py 2026      # site and rule comparison grid
+    python tools/latex_calendar.py 2027 --site huntsville \
+        --out out --name pali-2027-huntsville      # print-ready PDF
 
 `build_calendars.py` writes `out/pali-<year>-<site>-<rule>.ics` for
 Birmingham, Charlotte and Denver, plus a text year for Birmingham.
+`latex_calendar.py` writes a US Letter PDF with one grid per Pali month and
+the Gregorian dates superimposed, moon glyphs on the four uposatha days, and
+a poya table on the cover. It needs `lualatex` with fontspec and TikZ, plus
+the DejaVu and Noto Sans Sinhala fonts, and falls back to writing the `.tex`
+with `--no-compile`.
 `validate_ics.py` parses every file back with the `icalendar` library and
 checks the event dates against the engine: 12/12 files, 50 events for 2026
 and 49 for 2027, all matching.

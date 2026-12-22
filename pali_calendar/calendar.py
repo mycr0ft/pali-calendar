@@ -70,6 +70,21 @@ class Uposatha:
     kind: str                  # text from names.UPOSATHA_TITHIS
     tithi: int
 
+    @property
+    def glyph(self):
+        """Unicode moon glyph, US almanac reading (filled = new moon)."""
+        return names.glyph(self.tithi)
+
+    @property
+    def phase(self):
+        return names.phase_name(self.tithi)
+
+    @property
+    def lunar_day(self):
+        """(pakkha, day) 1-15 within the paksa."""
+        return names.lunar_day(self.tithi)
+
+
 
 def _sid(longitude, dt):
     return (longitude - astro.ayanamsha(dt)) % 360.0
@@ -250,6 +265,136 @@ def buddhist_era(d, site=astro.DEFAULT_SITE, rule="dusk"):
     return y + 544 if d >= vesak.poya_date else y + 543
 
 
+
+
+def _uposatha_payload(u):
+    return {"date": u.date.isoformat(), "weekday": u.date.strftime("%a"),
+            "month": u.month,            "kind": u.kind, "tithi": u.tithi, "tithi_number": u.tithi + 1,
+            "phase": u.phase, "glyph": u.glyph}
+
+
+def day_report(d, site=astro.DEFAULT_SITE, rule="dusk"):
+    """Both calendars for one civil date: Gregorian, Pali, uposatha context."""
+    # A civil date near a year boundary belongs to lunations and uposathas
+    # listed under the neighbouring year, so widen the window at the edges
+    # only: that keeps the common case at one year of ephemeris work.
+    years = [d.year]
+    if d.month == 1:
+        years.insert(0, d.year - 1)
+    if d.month == 12:
+        years.append(d.year + 1)
+    luns, ups = [], []
+    for y in years:
+        l2, u2 = events_for_year(y, site, rule)
+        luns += l2
+        ups += u2
+    lun = _enclosing_lunation(d, luns, site)
+    if lun is None:
+        raise SystemExit("no lunation encloses %s at %s" % (d, site.label))
+    later_candidates = sorted(ups, key=lambda u: u.date)
+
+    tithi, sunset = astro.tithi_at_sunset(d, site)
+    pakkha, lday = names.lunar_day(tithi)
+    today_up = next((u for u in ups if u.date == d), None)
+    nxt = next((u for u in later_candidates if u.date > d), None)
+    rom, script = names.SINHALA_MONTHS.get(lun.name.replace("Ādika ", ""),
+                                           ("", ""))
+    start = lun.new_moon_utc.astimezone(site.tz).date()
+    end = lun.closing_new_moon_utc.astimezone(site.tz).date()
+    return {
+        "gregorian": d.isoformat(),
+        "weekday": d.strftime("%A"),
+        "long_date": "%s, %d %s %d" % (d.strftime("%A"), d.day,
+                                       d.strftime("%B"), d.year),
+        "site": site.key, "site_label": site.label,
+        "timezone": str(site.tz),
+        "pali_month": lun.name,
+        "pali_month_sinhala": rom,
+        "pali_month_script": script,
+        "adika": lun.adika,
+        "pakkha": pakkha,
+        "lunar_day": lday,
+        "tithi": tithi,
+        "tithi_number": tithi + 1,
+        "phase": names.phase_name(tithi),
+        "lunar_day_name": "%s %d" % (pakkha, lday),
+        "lunation_start": start.isoformat(),
+        "lunation_end": end.isoformat(),
+        "poya_date": lun.poya_date.isoformat() if lun.poya_date else None,
+        "buddhist_era": buddhist_era(d, site, rule),
+        "uposatha_today": _uposatha_payload(today_up) if today_up else None,
+        "next_uposatha": _uposatha_payload(nxt) if nxt else None,
+        "rule": rule,
+        "sunset_utc": sunset.isoformat(),
+    }
+
+
+def _moon_line(rep, waxing):
+    """Phase for the reader: today's phase, else the next one to come."""
+    if rep["phase"]:
+        return rep["phase"]
+    nxt = rep["next_uposatha"]
+    side = "waxing" if waxing else "waning"
+    if not nxt:
+        return side
+    days = (date.fromisoformat(nxt["date"])
+            - date.fromisoformat(rep["gregorian"])).days
+    if days <= 1:
+        return "%s, %s tomorrow" % (side, nxt["phase"])
+    return "%s, %s in %d days" % (side, nxt["phase"], days)
+
+
+def _human(iso):
+    """2026-12-08 becomes 8 Dec 2026; ISO input, readable output."""
+    d = date.fromisoformat(iso)
+    return "%d %s %d" % (d.day, d.strftime("%b"), d.year)
+
+
+def _when(d, today):
+    days = (d - today).days
+    return {0: "today", 1: "tomorrow", 2: "in 2 days"}.get(days,
+                                                            "in %d days" % days)
+
+
+def format_day(rep):
+    """The text a person reads: both calendars, one line each."""
+    waxing = rep["pakkha"] == "sukka"
+    rows = [
+        ("Gregorian", rep["long_date"]),
+        ("Pali", "%s (%s), %s %d (tithi %d of 30)"
+                 % (rep["pali_month"], rep["pali_month_sinhala"],
+                    "waxing" if waxing else "waning",
+                    rep["lunar_day"], rep["tithi_number"])),
+        ("Moon", _moon_line(rep, waxing)),
+        ("Lunation", "%s to %s, poya %s"
+                     % (_human(rep["lunation_start"]),
+                        _human(rep["lunation_end"]),
+                        _human(rep["poya_date"]) if rep["poya_date"] else "")),
+        ("Buddhist era", str(rep["buddhist_era"])),
+    ]
+    rows = [(k, v.strip().rstrip(",")) for k, v in rows]
+    up_today = rep["uposatha_today"]
+    if up_today:
+        tag = ("%s poya" % up_today["month"] if up_today["tithi"] == 14
+               else up_today["month"])
+        rows.insert(1, ("Uposatha today", "%s %s, %s"
+                        % (up_today["glyph"], up_today["kind"], tag)))
+    nxt = rep["next_uposatha"]
+    if nxt:
+        nd = date.fromisoformat(nxt["date"])
+        rel = _when(nd, date.fromisoformat(rep["gregorian"]))
+        rows.append(("Next uposatha", "%s (%s): %s %s"
+                     % (nd.strftime("%a %d %b %Y"), rel, nxt["glyph"],
+                        nxt["kind"])))
+    width = max(len(k) for k, _ in rows)
+    head = "%s, %s (site %s, %s, rule %s)" % (
+        rep["site_label"], rep["gregorian"], rep["site"], rep["timezone"],
+        rep["rule"])
+    return "\n".join([head, ""] + ["%-*s  %s" % (width, k, v)
+                                    for k, v in rows])
+
+
+
 def table(ce_year, site=astro.DEFAULT_SITE, rule="dusk"):
     luns, ups = events_for_year(ce_year, site, rule)
     by_date = {l.poya_date: l for l in luns}
@@ -263,13 +408,13 @@ def table(ce_year, site=astro.DEFAULT_SITE, rule="dusk"):
         lun = by_date.get(u.date)
         if lun is not None:
             if vesak and u.date == vesak.poya_date:
-                tag = "  [Vesākha pūjā — BE %d begins]" % be
+                tag = "  [Vesākha pūjā, BE %d begins]" % be
             elif asalha and u.date == asalha.poya_date:
                 tag = "  [vassa begins %s]" % (
                     (asalha.poya_date + timedelta(days=1)).isoformat())
             elif assayuja and u.date == assayuja.poya_date:
-                tag = "  [pavāraṇā — end of vassa]"
+                tag = "  [pavāraṇā, end of vassa]"
             tag = " <- %s poya" % lun.name + tag
-        rows.append("%s  %-9s  %-38s  BE %d%s" % (
-            u.date.isoformat(), u.date.strftime("%a"), u.kind, be, tag))
+        rows.append("%s %s  %-9s  %-38s  BE %d%s" % (
+            u.glyph, u.date.isoformat(), u.date.strftime("%a"), u.kind, be, tag))
     return rows

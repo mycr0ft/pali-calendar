@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pali-calendar"
-version = "0.2.0"
+version = "0.3.0"
 description = "Sri Lankan Buddhist lunisolar calendar (Pali naming, uposatha days), validated against official Gazette poya lists"
 authors = [
     {name = "Jon R. Fox", email = "jon.fox@drfox.com"},

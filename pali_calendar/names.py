@@ -47,3 +47,46 @@ UPOSATHA_TITHIS = {
     22: "aṭṭhamī (8th waning)",
     29: "pāṭimokkha uposatha, new moon",
 }
+
+# Pali month -> (Sinhala transliteration, Sinhala script).  The Sinhala
+# names are the ones printed on Sri Lankan calendars; the Pali forms above
+# are what this project computes with.
+SINHALA_MONTHS = {
+    "Citta":      ("Bak",       "බක්"),
+    "Vesākha":    ("Vesak",     "වෙසක්"),
+    "Jeṭṭha":     ("Poson",     "පොසොන්"),
+    "Āsāḷha":     ("Esala",     "ඇසළ"),
+    "Sāvaṇa":     ("Nikini",    "නිකිණි"),
+    "Poṭṭhapāda": ("Binara",    "බිනර"),
+    "Assayuja":   ("Vap",       "වප්"),
+    "Kattika":    ("Il",        "ඉල්"),
+    "Māgasira":   ("Unduvap",   "උඳුවප්"),
+    "Phussa":     ("Duruthu",   "දුරුතු"),
+    "Māgha":      ("Navam",     "නවම්"),
+    "Phagguṇa":   ("Medin",     "මැදින්"),
+}
+
+# Unicode moon-phase glyphs in the US almanac reading, which is also the
+# physical one: the disc is shaded the way the moon looks, so a filled
+# disc is the dark (new) moon and an open disc the full moon.  Keyed by
+# tithi index, matching UPOSATHA_TITHIS.
+GLYPHS = {7: "\u25d0", 14: "\u25cb", 22: "\u25d1", 29: "\u25cf"}
+PHASE_NAMES = {7: "first quarter", 14: "full moon",
+               22: "last quarter", 29: "new moon"}
+# Short column label for tabular output.
+GLYPH_COLUMN = ("", "\u25d0", "\u25cb", "\u25d1", "\u25cf")
+
+
+def glyph(tithi, default=" "):
+    """Unicode phase glyph for a tithi index, or `default`."""
+    return GLYPHS.get(tithi, default)
+
+
+def phase_name(tithi):
+    return PHASE_NAMES.get(tithi, "")
+
+
+def lunar_day(tithi):
+    """(pakkha, day) for a tithi index: sukka 1-15, kanha 1-15."""
+    return ("sukka", tithi + 1) if tithi < 15 else ("kanha", tithi - 14)
+
