@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pali-calendar"
+version = "0.1.0"
+description = "Sri Lankan Buddhist lunisolar calendar (Pali naming, uposatha days), validated against official Gazette poya lists"
+authors = [
+    {name = "Jon R. Fox", email = "jon.fox@drfox.com"},
+]
+license = "MPL-2.0"
+requires-python = ">=3.10"
+dependencies = [
+    "ephem>=4.0",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Religion",
+    "Topic :: Scientific/Engineering :: Astronomy",
+]
+
+[project.scripts]
+pali-calendar = "pali_calendar.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pali_calendar*"]
