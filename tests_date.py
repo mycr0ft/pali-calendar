@@ -8,13 +8,27 @@ a failure here rather than a surprise in a terminal.
     .venv/bin/python tests_date.py
 """
 
+import json
+import os
 import sys
+import tempfile
 from datetime import date, timedelta
 
-from pali_calendar import astro, names
-from pali_calendar.calendar import day_report, format_day, events_for_year
+# The gate must not depend on whoever runs it: a personal
+# ~/.config/pali-calendar/sites.json adds sites, and CI has none of them, so
+# point the loader at an empty file before the package is imported.
+_cfg = os.path.join(tempfile.mkdtemp(), "sites.json")
+with open(_cfg, "w", encoding="utf-8") as _fh:
+    _fh.write("{}")
+os.environ["PALI_SITES"] = _cfg
 
-SITES = ["colombo", "huntsville"]
+from pali_calendar import astro, names  # noqa: E402
+from pali_calendar.calendar import (  # noqa: E402
+    day_report, events_for_year, format_day)
+
+# Built-in sites only, at opposite longitudes: Colombo observes on the same
+# civil day as the phase, Denver lags it.
+SITES = ["colombo", "denver"]
 RULES = ["dusk", "phase"]
 SPAN = (date(2026, 1, 1), date(2027, 12, 31))
 
