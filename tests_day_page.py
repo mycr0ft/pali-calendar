@@ -81,6 +81,14 @@ def main():
     check(plan[date(2027, 5, 20)]["link"].endswith("an5.57"),
           "AN 5.57 did not earn a link: %r" % plan[date(2027, 5, 20)]["link"])
 
+    # The Saṃyutta pages a run of short suttas as one discourse and writes the
+    # span with an en dash, which has to reach SuttaCentral as a hyphen.
+    span = day_page._entry("SN 12.72\u201381  Causes and Conditions")
+    check(span["ref"] == "SN 12.72\u201381",
+          "the range reference came back as %r" % span["ref"])
+    check(span["link"] == "https://suttacentral.net/sn12.72-81",
+          "the range did not earn a link: %r" % span["link"])
+
     # An empty or missing plan is a page with no readings, not a crash.
     check(day_page.load_plan("/nonexistent/plan.txt") == {},
           "a missing plan did not fall back to empty")

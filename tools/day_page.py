@@ -97,7 +97,9 @@ footer{margin:2.2rem 0 0;padding-top:1rem;border-top:1px solid var(--line);
 color:var(--dim);font-size:.78rem;line-height:1.5}
 """
 
-UID = re.compile(r"([a-z]{2,4})(\d+(?:\.\d+)?)$")
+# SN groups a run of short suttas onto one page with an en dash in the uid
+# (sn12.72-81), so the range has to survive the trip through a reference.
+UID = re.compile(r"([a-z]{2,4})(\d+(?:\.\d+)?(?:-\d+)?)$")
 
 
 def load_plan(path: str) -> dict:
@@ -152,7 +154,7 @@ def _entry(text: str) -> dict:
     if head.isalpha() and tail[:1].isdigit():
         num, _, rest = tail.partition(" ")
         head, tail = head + " " + num, rest.strip()
-    m = UID.search(head.replace(" ", "").lower())
+    m = UID.search(head.replace(" ", "").replace("\u2013", "-").lower())
     return {"rest": False, "ref": head, "label": tail,
             "link": SC + m.group(0) if m else None}
 

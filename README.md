@@ -246,18 +246,19 @@ Readings come from a plain text plan, one line a day, at
 `examples/plan.example.txt` as a start:
 
     @start 2027-01-02
-    MN 1   Mulapariyaya Sutta, the root of all things
-    2027-01-11  -  poya, keep the day for practice
-    MN 5   Anangana Sutta, the removal of resentment
-    AN 5.57  Upajjhatthana Sutta, the five subjects
+    MN 1   Mūlapariyāyasutta, The Root of All Things
+    2027-01-21  -  poya, keep the day for practice
+    MN 5   Anaṅgaṇasutta, Unblemished
+    AN 5.57  Abhiṇhapaccavekkhitabbaṭhānasutta, Subjects for Regular Reviewing
 
 `@start` anchors the first undated line and one line is dealt per day after
 it. A leading date pins a line to that day, so a poya can be kept. A lone
 `-` is a rest day: no reading, and no sutta consumed, so the sequence steps
 over it instead of drifting. The first word is the reference, and `mn10`,
-`an5.57`, `sn56.11`, `dn22` and their kin become SuttaCentral links. Past the
-last line of the plan the card says when the plan ended rather than showing
-a stale reading.
+`an5.57`, `sn56.11`, `dn22` and their kin become SuttaCentral links, and so do
+the ranges the Saṃyutta pages as one discourse (`SN 12.72-81`). Titles are
+free text, and the example uses Bhikkhu Sujato's. Past the last line of the
+plan the card says when the plan ended rather than showing a stale reading.
 
 ## Conventions
 
