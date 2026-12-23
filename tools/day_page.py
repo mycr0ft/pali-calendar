@@ -101,6 +101,27 @@ color:var(--dim);font-size:.78rem;line-height:1.5}
 # (sn12.72-81), so the range has to survive the trip through a reference.
 UID = re.compile(r"([a-z]{2,4})(\d+(?:\.\d+)?(?:-\d+)?)$")
 
+# The Dhammapada is read by verse on poya days, but SuttaCentral pages it by
+# chapter, so a verse range has to resolve to the page holding those verses.
+# Each pair is one vagga: first verse, last verse.
+DHP_VAGGAS = ((1, 20), (21, 32), (33, 43), (44, 59), (60, 75), (76, 89),
+              (90, 99), (100, 115), (116, 128), (129, 145), (146, 156),
+              (157, 166), (167, 178), (179, 196), (197, 208), (209, 220),
+              (221, 234), (235, 255), (256, 272), (273, 289), (290, 305),
+              (306, 319), (320, 333), (334, 359), (360, 382), (383, 423))
+
+
+def dhp_page(uid: str):
+    """The vagga page for a Dhammapada verse, or None if it is not one."""
+    m = re.fullmatch(r"dhp(\d+)(?:-(\d+))?$", uid)
+    if not m:
+        return None
+    verse = int(m.group(1))
+    for first, last in DHP_VAGGAS:
+        if first <= verse <= last:
+            return SC + "dhp%d-%d" % (first, last)
+    return None
+
 
 def load_plan(path: str) -> dict:
     """{date: entry} from a plan file; entry is dict(ref, uid, link, label, rest).
@@ -154,9 +175,12 @@ def _entry(text: str) -> dict:
     if head.isalpha() and tail[:1].isdigit():
         num, _, rest = tail.partition(" ")
         head, tail = head + " " + num, rest.strip()
-    m = UID.search(head.replace(" ", "").replace("\u2013", "-").lower())
-    return {"rest": False, "ref": head, "label": tail,
-            "link": SC + m.group(0) if m else None}
+    uid = head.replace(" ", "").replace("\u2013", "-").lower()
+    m = UID.search(uid)
+    link = dhp_page(m.group(0)) if m and m.group(1) == "dhp" else None
+    if link is None and m:
+        link = SC + m.group(0)
+    return {"rest": False, "ref": head, "label": tail, "link": link}
 
 
 def _moon_line(r: dict) -> tuple:
@@ -222,7 +246,8 @@ def _uposatha_block(r: dict) -> str:
                                    nxt["kind"], when)
 
 
-def _reading_block(plan: dict, d: dt.date, plan_path: str) -> str:
+def _reading_block(plan: dict, d: dt.date, plan_path: str,
+                   poya: bool = False) -> str:
     e = plan.get(d)
     if e is None:
         last = max(plan) if plan else None
@@ -248,8 +273,11 @@ def _reading_block(plan: dict, d: dt.date, plan_path: str) -> str:
         body = html.escape(e["ref"])
     label = ('<p class="l">%s</p>' % html.escape(e["label"])
              if e["label"] else "")
+    # A poya wants a light portion, taken before the day's sitting or walk.
+    note = ('<p class="note">A poya: a short reading, then a sit or a walk.</p>'
+            if poya else "")
     return ('<p class="k">Today\'s reading</p>'
-            '<p class="r">%s</p>%s' % (body, label))
+            '<p class="r">%s</p>%s%s' % (body, label, note))
 
 
 def _week_rows(plan: dict, d: dt.date, site, rule: str) -> str:
@@ -348,7 +376,8 @@ calendar and ICS export for the same place. Generated %(stamp)s.</footer>
         "span": _dash(r["lunation_start"], r["lunation_end"]),
         "poya": _short(r["poya_date"]),
         "upo": html.escape(_uposatha_block(r)),
-        "reading": _reading_block(plan, d, plan_path),
+        "reading": _reading_block(plan, d, plan_path,
+                                  poya=r["poya_date"] == r["gregorian"]),
         "week": _week_rows(plan, d, site, rule),
         "prev": href(prev), "next": href(nxt),
         "today": "/" if served else href(dt.date.today()),

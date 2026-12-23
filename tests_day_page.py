@@ -43,6 +43,13 @@ AN 5.57  Upajjhatthana Sutta, the five subjects
 SN 56.11  Dhammacakkappavattana Sutta, setting the wheel rolling
 """
 
+# The same shape, but the poya keeps a light reading instead of going empty.
+DHP_PLAN = """\
+@start 2027-05-18
+2027-05-19  Dhp 19-24  Yamakavagga and Appamadavagga, Pairs and Diligence
+MN 12  Mahasihanada Sutta, the great lion's roar
+"""
+
 
 def plan_file(text):
     path = os.path.join(tempfile.mkdtemp(), "plan.txt")
@@ -89,6 +96,16 @@ def main():
     check(span["link"] == "https://suttacentral.net/sn12.72-81",
           "the range did not earn a link: %r" % span["link"])
 
+    # A poya carries Dhammapada verses, and SuttaCentral pages the verses by
+    # vagga, so the link goes to the chapter that holds the first verse.
+    for ref, want in (("Dhp 1-6", "dhp1-20"),
+                      ("Dhp 19-24", "dhp1-20"),
+                      ("Dhp 383-423", "dhp383-423"),
+                      ("Dhp 21", "dhp21-32")):
+        e = day_page._entry(ref + "  Yamakavagga, Pairs")
+        check(e["link"] == "https://suttacentral.net/" + want,
+              "%s linked to %r, want %s" % (ref, e["link"], want))
+
     # An empty or missing plan is a page with no readings, not a crash.
     check(day_page.load_plan("/nonexistent/plan.txt") == {},
           "a missing plan did not fall back to empty")
@@ -111,6 +128,20 @@ def main():
     check("Rest day" in poya, "the pinned rest day did not render as a rest day")
     check("keep the day for practice" in poya, "the rest day lost its note")
     check("\u25cb" in poya, "the poya card lost its full-moon glyph")
+
+    # A poya with verses says so, and an ordinary day does not borrow the line.
+    dhp_plan = day_page.load_plan(plan_file(DHP_PLAN))
+    poya = day_page.render(date(2027, 5, 19), site, "dusk", dhp_plan,
+                           plan_file(DHP_PLAN))
+    check("Dhp 19-24" in poya, "the poya card lost its verses")
+    check("Yamakavagga" in poya, "the poya card lost the vagga name")
+    check("https://suttacentral.net/dhp1-20" in poya,
+          "the verses are not linked to the vagga page")
+    check("A poya" in poya, "the poya card has no note about the light reading")
+    ordinary = day_page.render(date(2027, 5, 18), site, "dusk", dhp_plan,
+                               plan_file(DHP_PLAN))
+    check("A poya" not in ordinary,
+          "an ordinary day borrowed the poya note")
 
     # Past the end of the plan the card says so rather than pretending.
     late = day_page.render(date(2027, 8, 1), site, "dusk", plan, path)

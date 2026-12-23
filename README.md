@@ -254,7 +254,9 @@ Readings come from a plain text plan, one line a day, at
 `@start` anchors the first undated line and one line is dealt per day after
 it. A leading date pins a line to that day, so a poya can be kept. A lone
 `-` is a rest day: no reading, and no sutta consumed, so the sequence steps
-over it instead of drifting. The first word is the reference, and `mn10`,
+over it instead of drifting. A poya that wants a little reading pins verses
+instead, `2026-12-23  Dhp 1-6  Yamakavagga, Pairs`, and a Dhammapada verse
+range links to the vagga page that holds those verses. The first word is the reference, and `mn10`,
 `an5.57`, `sn56.11`, `dn22` and their kin become SuttaCentral links, and so do
 the ranges the Saṃyutta pages as one discourse (`SN 12.72-81`). Titles are
 free text, and the example uses Bhikkhu Sujato's. Past the last line of the

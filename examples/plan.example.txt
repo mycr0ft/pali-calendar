@@ -22,9 +22,10 @@ MN 2   Sabbāsavasutta, All the Defilements
 MN 3   Dhammadāyādasutta, Heirs in the Teaching
 MN 4   Bhayabheravasutta, Fear and Dread
 
-# A poya is kept for the observance, and the sequence carries on after it.
+# A poya can be kept empty, or given a light reading. Verses of the
+# Dhammapada suit a sit or a walking meditation better than a long sutta.
 # Find the poya dates with: pali-calendar 2027
-2027-01-21  -  poya, keep the day for practice
+2027-01-21  Dhp 1-6  Yamakavagga, Pairs
 
 MN 5   Anaṅgaṇasutta, Unblemished
 MN 6   Ākaṅkheyyasutta, One Might Wish
