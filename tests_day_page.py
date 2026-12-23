@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Gate for the day page: one screen per day, plan pairing, markup.
+
+Loads a small plan written here, renders cards for a handful of dates, and
+checks the parts a reader would notice: the Gregorian date, the Pali month,
+the moon line, the reading that the plan deals for that day, the link that a
+sutta reference earns, and that --no-sinhala really removes the script. Also
+starts the server on a spare port and asks it for two dates, because a page
+that renders but does not serve is not the feature.
+
+    .venv/bin/python tests_day_page.py
+"""
+
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from datetime import date
+
+# Same rule as the other gates: no personal sites.json, so the run means the
+# same thing on a workstation and on CI.
+_cfg = os.path.join(tempfile.mkdtemp(), "sites.json")
+with open(_cfg, "w", encoding="utf-8") as _fh:
+    _fh.write("{}")
+os.environ["PALI_SITES"] = _cfg
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(_ROOT, "tools"))
+
+import day_page  # noqa: E402
+from pali_calendar import astro  # noqa: E402
+
+PLAN = """\
+# a plan small enough to reason about
+@start 2027-05-18
+2027-05-19  -  poya, keep the day for practice
+MN 12  Mahasihanada Sutta, the great lion's roar
+AN 5.57  Upajjhatthana Sutta, the five subjects
+SN 56.11  Dhammacakkappavattana Sutta, setting the wheel rolling
+"""
+
+
+def plan_file(text):
+    path = os.path.join(tempfile.mkdtemp(), "plan.txt")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    return path
+
+
+def main():
+    checks = 0
+    fails = []
+
+    def check(cond, msg):
+        nonlocal checks
+        checks += 1
+        if not cond:
+            fails.append(msg)
+
+    # The plan: a pinned rest day takes its date, and the undated lines are
+    # dealt one per day from @start, stepping over the pinned day.
+    plan = day_page.load_plan(plan_file(PLAN))
+    check(len(plan) == 4, "plan dealt %d entries, want 4" % len(plan))
+    rest = [d for d, e in plan.items() if e["rest"]]
+    check(rest == [date(2027, 5, 19)], "rest day landed on %s" % rest)
+    check(plan[date(2027, 5, 18)]["ref"] == "MN 12",
+          "18 May got %r, want MN 12" % plan[date(2027, 5, 18)]["ref"])
+    check(plan[date(2027, 5, 20)]["ref"] == "AN 5.57",
+          "the day after the poya got %r, want AN 5.57"
+          % plan[date(2027, 5, 20)]["ref"])
+    check(plan[date(2027, 5, 21)]["ref"] == "SN 56.11",
+          "21 May got %r, want SN 56.11" % plan[date(2027, 5, 21)]["ref"])
+    check(plan[date(2027, 5, 18)]["label"].startswith("Mahasihanada"),
+          "the sutta title was lost: %r" % plan[date(2027, 5, 18)]["label"])
+    check(plan[date(2027, 5, 18)]["link"].endswith("mn12"),
+          "MN 12 did not earn a link: %r" % plan[date(2027, 5, 18)]["link"])
+    check(plan[date(2027, 5, 20)]["link"].endswith("an5.57"),
+          "AN 5.57 did not earn a link: %r" % plan[date(2027, 5, 20)]["link"])
+
+    # An empty or missing plan is a page with no readings, not a crash.
+    check(day_page.load_plan("/nonexistent/plan.txt") == {},
+          "a missing plan did not fall back to empty")
+
+    site = astro.SITES["colombo"]
+    path = plan_file(PLAN)
+    card = day_page.render(date(2027, 5, 18), site, "dusk", plan, path)
+    want_day = date(2027, 5, 18).strftime("%A")
+    for want in ("18", "May", "2027", "Ves", "MN 12", want_day):
+        check(want in card, "the card for 18 May 2027 lacks %r" % want)
+    check(card.count("<html") == 1 and card.rstrip().endswith("</html>"),
+          "the card is not one whole document")
+    check("\u2014" not in card, "the card carries an em-dash")
+    check(re.search(r'class="g"', card) is not None,
+          "the big moon mark has no glyph on a half-moon day")
+    check("https://suttacentral.net/mn12" in card,
+          "the reading is not linked in the week table")
+
+    poya = day_page.render(date(2027, 5, 19), site, "dusk", plan, path)
+    check("Rest day" in poya, "the pinned rest day did not render as a rest day")
+    check("keep the day for practice" in poya, "the rest day lost its note")
+    check("\u25cb" in poya, "the poya card lost its full-moon glyph")
+
+    # Past the end of the plan the card says so rather than pretending.
+    late = day_page.render(date(2027, 8, 1), site, "dusk", plan, path)
+    check("Nothing scheduled" in late, "an unplanned day claimed a reading")
+    check("The plan ends on 21 May 2027" in late,
+          "the card after the plan ends does not say when the plan ended")
+
+    # --no-sinhala drops the script and keeps the Latin-script month name.
+    plain = day_page.render(date(2027, 5, 18), site, "dusk", plan, path,
+                            sinhala=False)
+    check(not re.search(r"[\u0d80-\u0dff]", plain),
+          "--no-sinhala left Sinhala script behind")
+    check("Ves" in plain, "--no-sinhala dropped the month name as well")
+    check(re.search(r"[\u0d80-\u0dff]", card) is not None,
+          "the default card lost the Sinhala script")
+
+    # The server, on a port the kernel hands us, for two dates and a 404.
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    proc = subprocess.Popen(
+        [sys.executable, os.path.join(_ROOT, "tools", "day_page.py"),
+         "--plan", path, "--site", "colombo", "--serve", str(port)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        base = "http://127.0.0.1:%d" % port
+        body = None
+        for _ in range(40):
+            try:
+                body = urllib.request.urlopen(base + "/2027-05-18",
+                                              timeout=2).read().decode()
+                break
+            except OSError:
+                time.sleep(0.1)
+        check(body is not None, "the server never answered")
+        if body:
+            check("MN 12" in body, "the served card lost its reading")
+            check('href="/2027-05-17"' in body,
+                  "the served card does not step back to the day before")
+        check(urllib.request.urlopen(base + "/", timeout=2).status == 200,
+              "the root path did not serve today")
+        try:
+            urllib.request.urlopen(base + "/nonsense", timeout=2)
+            check(False, "a nonsense path was served instead of a 404")
+        except urllib.error.HTTPError as exc:
+            check(exc.code == 404, "a nonsense path gave %d, want 404" % exc.code)
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
+
+    print("%d checks, %d failures" % (checks, len(fails)))
+    for f in fails:
+        print("  FAIL %s" % f)
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

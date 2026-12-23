@@ -225,12 +225,14 @@ def _grid(days, uposatha_by_date, poya_date):
 _TITHI_CACHE = {}
 
 
-def month_block(lun, days, ups, site):
+def month_block(lun, days, ups, site, sinhala=True):
     ups_month = [u for u in ups if u.month == lun.name
                  and days[0] <= u.date <= days[-1]]
     by_date = {u.date: u for u in ups_month}
-    sinhala = names.SINHALA_MONTHS.get(lun.name.replace("Ādika ", ""),
-                                       ("", ""))
+    pair = names.SINHALA_MONTHS.get(lun.name.replace("Ādika ", ""), ("", ""))
+    # --no-sinhala drops the script and its font, but keeps the Latin-script
+    # name, which is the form English readers already meet (Vesak, Poson).
+    sinhala = pair if sinhala else (pair[0], "")
     span = "%d %s %d to %d %s %d" % (
         days[0].day, GREGORIAN[days[0].month - 1], days[0].year,
         days[-1].day, GREGORIAN[days[-1].month - 1], days[-1].year)
@@ -272,7 +274,7 @@ def _poya_table(poyas):
             + "\n" + "\n".join(rows) + "\n" + r"\end{tabular}")
 
 
-def build(year, site, rule, from_date=None):
+def build(year, site, rule, from_date=None, sinhala=True):
     """(month blocks, Buddhist year of the first month, Vesākha poya date)."""
     luns = months(year, site, rule)
     if not luns:
@@ -303,7 +305,7 @@ def build(year, site, rule, from_date=None):
                      else "From Vesākha, BE %d" % be)
             blocks.append(("part", label))
             current_be = be
-        blocks.append(("month", month_block(lun, days, ups, site)))
+        blocks.append(("month", month_block(lun, days, ups, site, sinhala)))
         rom = names.SINHALA_MONTHS.get(lun.name.replace("Ādika ", ""),
                                        ("", ""))[0]
         poyas.append((lun.name, rom, lun.poya_date))
@@ -326,8 +328,9 @@ def _cover_dedication(text):
     return r"{\sffamily\large prepared for %s}\\[1.5mm]" % _tex_escape(text)
 
 
-def assemble(site, rule, blocks, be, year, source, poyas=(), dedication=""):
-    doc = [PREAMBLE.substitute(sinhala=_sinhala_preamble())]
+def assemble(site, rule, blocks, be, year, source, poyas=(), dedication="",
+             sinhala=True):
+    doc = [PREAMBLE.substitute(sinhala=_sinhala_preamble() if sinhala else "")]
     single = sum(1 for k, _ in blocks if k == "month") == 1
     cover = COVER.substitute(
         site=site.label, year=year, be=be, lat=site.lat, lon=site.lon,
@@ -392,21 +395,24 @@ def main(argv=None):
     ap.add_argument("--from-date", help="skip months whose poya is before this")
     ap.add_argument("--for", dest="dedication", metavar="NAME",
                     help="print 'prepared for NAME' on the cover")
+    ap.add_argument("--no-sinhala", action="store_true",
+                    help="omit Sinhala script and its romanisation entirely")
     ap.add_argument("--no-compile", action="store_true")
     args = ap.parse_args(argv)
 
     site = astro.get_site(args.site)
     stem = args.name or "pali-%d-%s-%s" % (args.year, site.key, args.rule)
     cut = date.fromisoformat(args.from_date) if args.from_date else None
+    show_si = not args.no_sinhala
     blocks, be_first, be_last, _, poyas = build(args.year, site, args.rule,
-                                                cut)
+                                                cut, show_si)
     nm = sum(1 for k, _ in blocks if k == "month")
     if nm == 1:
         # A lone month gets the whole sheet, so enlarge the cells.
         global W, H
         W, H = W * K_SINGLE, H * K_SINGLE
         blocks, be_first, be_last, _, poyas = build(args.year, site, args.rule,
-                                                    cut)
+                                                    cut, show_si)
     source = ("Poya dates for %s have not been gazetted yet; they come from "
               "the rule above, which reproduces the official %s lists."
               % (args.year, " and ".join(str(y) for y in GAZETTED))
@@ -416,7 +422,7 @@ def main(argv=None):
     tex = assemble(site, args.rule, blocks,
                    str(be_first) if be_first == be_last
                    else "%d to %d" % (be_first, be_last),
-                   args.year, source, poyas, args.dedication or "")
+                   args.year, source, poyas, args.dedication or "", show_si)
 
     os.makedirs(args.out, exist_ok=True)
     texpath = os.path.join(args.out, stem + ".tex")

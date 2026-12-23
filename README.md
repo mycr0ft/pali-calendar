@@ -210,8 +210,10 @@ a poya table on the cover. It needs `lualatex` with fontspec and TikZ, plus
 the DejaVu and Noto Sans Sinhala fonts, and falls back to writing the `.tex`
 with `--no-compile`. Add `--from-date YYYY-MM-DD` to start partway through a
 year, and `--for "Name"` to print "prepared for Name" on the cover, which is
-how a copy gets made for someone else. Sites beyond the built-in ones live in
-`~/.config/pali-calendar/sites.json`:
+how a copy gets made for someone else. `--no-sinhala` drops the Sinhala
+script and its font, keeping the romanised month name (Māgha, Navam), for a
+reader who does not want the second script on the sheet. Sites beyond the
+built-in ones live in `~/.config/pali-calendar/sites.json`:
 
     {"maggasekha": {"label": "Maggasekha Vihara, Englewood, Colorado",
                     "lat": 39.6316, "lon": -104.9796,
@@ -219,6 +221,43 @@ how a copy gets made for someone else. Sites beyond the built-in ones live in
 `validate_ics.py` parses every file back with the `icalendar` library and
 checks the event dates against the engine: 12/12 files, 50 events for 2026
 and 49 for 2027, all matching.
+
+## A day at a time
+
+The printed sheet is for the wall. For a screen there is
+`tools/day_page.py`, one page per day: the Gregorian date, the Pali month
+and lunar day, the moon phase, the observance, and the sutta that the
+reading plan sets for that day.
+
+    python tools/day_page.py                    # today, to stdout
+    python tools/day_page.py --date 2027-05-19 --out card.html
+    python tools/day_page.py --serve 8787       # then open http://127.0.0.1:8787/
+    python tools/day_page.py --all 2027 --out out/day
+
+Served, `/` is today and `/YYYY-MM-DD` is any day, with `/next` and `/prev`
+stepping a day either way. `--all` writes one file per date plus an
+`index.html` for today, so a year can be dropped on any static host or read
+straight off disk with `python -m http.server -d out/day`. `--host 0.0.0.0`
+opens the server to the LAN, for a tablet on the same network. `--no-sinhala`
+drops the Sinhala script here too.
+
+Readings come from a plain text plan, one line a day, at
+`~/.config/pali-calendar/plan.txt` (`--plan` points elsewhere). Copy
+`examples/plan.example.txt` as a start:
+
+    @start 2027-01-02
+    MN 1   Mulapariyaya Sutta, the root of all things
+    2027-01-11  -  poya, keep the day for practice
+    MN 5   Anangana Sutta, the removal of resentment
+    AN 5.57  Upajjhatthana Sutta, the five subjects
+
+`@start` anchors the first undated line and one line is dealt per day after
+it. A leading date pins a line to that day, so a poya can be kept. A lone
+`-` is a rest day: no reading, and no sutta consumed, so the sequence steps
+over it instead of drifting. The first word is the reference, and `mn10`,
+`an5.57`, `sn56.11`, `dn22` and their kin become SuttaCentral links. Past the
+last line of the plan the card says when the plan ended rather than showing
+a stale reading.
 
 ## Conventions
 

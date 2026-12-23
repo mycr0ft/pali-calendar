@@ -28,6 +28,10 @@ jobs:
         run: python tools/check_docs.py
       - name: Day report (current date in both calendars)
         run: python tests_date.py
+      - name: LaTeX sheets, and --no-sinhala (no TeX needed)
+        run: python tests_latex.py
+      - name: Day page and reading plan
+        run: python tests_day_page.py
       - name: ICS round trip
         run: |
           python tools/build_calendars.py out

@@ -3,4 +3,7 @@ include README.md
 include CALENDAR_CALCULATIONS.md
 include tests_gazette.py
 include tests_date.py
+include tests_latex.py
+include tests_day_page.py
 recursive-include tools *.py
+recursive-include examples *.txt

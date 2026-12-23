@@ -1,0 +1,37 @@
+# A sutta reading plan for tools/day_page.py
+#
+# Copy this file to ~/.config/pali-calendar/plan.txt and edit it freely.
+#
+# @start YYYY-MM-DD  the day the undated lines begin. One line is dealt per
+#                    day after it. Without an @start the plan begins today.
+# # ...              a comment, ignored.
+# YYYY-MM-DD  ...    a date pins that line to that day; pinned days are not
+#                    handed to the undated lines, so a poya can be kept.
+# -                  a rest day: no reading, and no sutta is consumed.
+# First word           the reference. mn10, an5.57, sn56.11, dn22 and their
+#                    kin become SuttaCentral links automatically.
+# Rest of the line     a title or a note, shown under the reference.
+
+@start 2027-01-02
+
+# The first days of the Majjhima, one a day.
+MN 1   Mulapariyaya Sutta, the root of all things
+MN 2   Sabbasava Sutta, all the taints
+MN 3   Dhammadayada Sutta, heirs of the teaching
+MN 4   Bhayabherava Sutta, fear and dread
+
+# A poya is kept for the observance, and the sequence carries on after it.
+# Find the poya dates with: pali-calendar 2027
+2027-01-11  -  poya, keep the day for practice
+
+MN 5   Anangana Sutta, the removal of resentment
+MN 6   Akankheyya Sutta, if a bhikkhu should wish
+MN 7   Vatthupama Sutta, the simile of the cloth
+
+# Shorter works can be pinned when a longer one needs two days.
+2027-01-16  AN 5.57  Upajjhatthana Sutta, the five subjects
+2027-01-17  -  rest
+
+MN 8   Sallekha Sutta, effacement
+MN 9   Sammaditthi Sutta, right view
+MN 10  Satipatthana Sutta, the foundations of mindfulness
