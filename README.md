@@ -243,7 +243,11 @@ and `--no-sinhala` as the one-shot form, defaulting to Colombo on the dusk
 rule. Served, `/` is today and `/YYYY-MM-DD` is any day, with `/next` and
 `/prev` stepping a day either way from today, while the links on the card
 itself always step from the date on show. A path that is not a day gets a
-short 404 in the same card, with links back to today. `--all` writes one file
+short 404 in the same card, with links back to today. Under the reading the
+card names the last reading the plan actually filled. On the next day it is
+"Yesterday: MN 3"; after a gap it is "Last reading, Tue 18 May: MN 12", and
+either one links to the sutta, so a day you missed is a click away rather
+than a page you have to hunt for. `--all` writes one file
 per date plus an `index.html` for today, with ordinary `.html` links between
 the dates, so a year can be dropped on any static host or read straight off
 disk with `python -m http.server -d out/day`. `--host 0.0.0.0` opens the

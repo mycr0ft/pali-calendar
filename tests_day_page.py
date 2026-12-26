@@ -138,6 +138,22 @@ def main():
     check("https://suttacentral.net/dhp1-20" in poya,
           "the verses are not linked to the vagga page")
     check("A poya" in poya, "the poya card has no note about the light reading")
+
+    # A missed day still has a way back. The card names the last reading the
+    # plan actually filled, stepping over a rest day rather than pointing at
+    # it, and the first day of the plan invents nothing before it.
+    after_rest = day_page.render(date(2027, 5, 20), site, "dusk", plan, path)
+    check("Last reading, Tue 18 May:" in after_rest,
+          "the day after a rest day lost the way back to 18 May")
+    check("https://suttacentral.net/mn12" in after_rest,
+          "the last reading before the rest day is not linked")
+    day_after = day_page.render(date(2027, 5, 21), site, "dusk", plan, path)
+    check("Yesterday:" in day_after, "yesterday's reading is not named")
+    check("https://suttacentral.net/an5.57" in day_after,
+          "yesterday's reading is not linked")
+    first = day_page.render(date(2027, 5, 18), site, "dusk", plan, path)
+    check("Yesterday:" not in first and "Last reading," not in first,
+          "the first day of the plan invented a reading before it")
     ordinary = day_page.render(date(2027, 5, 18), site, "dusk", dhp_plan,
                                plan_file(DHP_PLAN))
     check("A poya" not in ordinary,

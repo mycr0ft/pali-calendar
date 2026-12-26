@@ -77,6 +77,8 @@ letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
 .read .r a{color:inherit;text-decoration:none;border-bottom:1px solid var(--accent)}
 .read .l{margin:.35rem 0 0;color:var(--dim);font-size:.95rem}
 .read .note{margin:.7rem 0 0;font-size:.85rem;color:var(--dim)}
+.read .note a{color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}
+.read .note a:hover{border-bottom-color:var(--accent)}
 .week{margin:1.6rem 0 0;border-top:1px solid var(--line);padding-top:.4rem}
 .week p{margin:.9rem 0 .3rem;font:600 .72rem/1.4 ui-sans-serif,system-ui,sans-serif;
 letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
@@ -249,9 +251,35 @@ def _uposatha_block(r: dict) -> str:
                                    nxt["kind"], when)
 
 
+def _missed_block(plan: dict, d: dt.date) -> str:
+    """A line back to the last reading you actually had, for a skipped day.
+
+    Walks back past rest days and past days the plan never filled, so a
+    fortnight away still lands on something to read. It stops at the first
+    date of the plan rather than guessing at anything earlier."""
+    if not plan:
+        return ""
+    day, floor = d - dt.timedelta(days=1), min(plan)
+    while day >= floor:
+        e = plan.get(day)
+        if e is not None and not e["rest"] and e["ref"]:
+            body = html.escape(e["ref"])
+            if e["link"]:
+                body = '<a href="%s">%s</a>' % (html.escape(e["link"]), body)
+            if e["label"]:
+                body += " " + html.escape(e["label"])
+            if day == d - dt.timedelta(days=1):
+                return '<p class="note">Yesterday: %s.</p>' % body
+            return ('<p class="note">Last reading, %s %s: %s.</p>'
+                    % (day.strftime("%a"), _short(day.isoformat()), body))
+        day -= dt.timedelta(days=1)
+    return ""
+
+
 def _reading_block(plan: dict, d: dt.date, plan_path: str,
                    poya: bool = False) -> str:
     e = plan.get(d)
+    missed = _missed_block(plan, d)
     if e is None:
         last = max(plan) if plan else None
         if last and d > last:
@@ -263,12 +291,12 @@ def _reading_block(plan: dict, d: dt.date, plan_path: str,
                     % (d.isoformat(), html.escape(_tilde(plan_path))))
         return ('<p class="k">Today\'s reading</p>'
                 '<p class="r" style="color:var(--dim)">Nothing scheduled</p>'
-                '<p class="note">%s</p>' % note)
+                '<p class="note">%s</p>%s' % (note, missed))
     if e["rest"]:
         note = e["label"] or "The plan leaves this day empty on purpose."
         return ('<p class="k">Today\'s reading</p>'
                 '<p class="r" style="color:var(--dim)">Rest day</p>'
-                '<p class="note">%s</p>' % html.escape(note))
+                '<p class="note">%s</p>%s' % (html.escape(note), missed))
     body = e["ref"]
     if e["link"]:
         body = '<a href="%s">%s</a>' % (e["link"], html.escape(e["ref"]))
@@ -280,7 +308,7 @@ def _reading_block(plan: dict, d: dt.date, plan_path: str,
     note = ('<p class="note">A poya: a short reading, then a sit or a walk.</p>'
             if poya else "")
     return ('<p class="k">Today\'s reading</p>'
-            '<p class="r">%s</p>%s%s' % (body, label, note))
+            '<p class="r">%s</p>%s%s%s' % (body, label, note, missed))
 
 
 def _week_rows(plan: dict, d: dt.date, site, rule: str) -> str:
