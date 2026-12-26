@@ -96,7 +96,13 @@ EPOCH_J2000 = datetime(2000, 1, 1, 12, tzinfo=UTC)
 
 
 def get_site(key):
-    """Site by key; raises KeyError with the valid keys listed."""
+    """Site by key; a Site already in hand passes straight through.
+
+    Callers that default to `astro.DEFAULT_SITE` hold the object, not its
+    key, so both forms have to resolve.
+    """
+    if isinstance(key, Site):
+        return key
     try:
         return SITES[key]
     except KeyError:

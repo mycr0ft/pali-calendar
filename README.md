@@ -56,7 +56,9 @@ CLI at github.com/mycr0ft/moon.
 
 The only runtime dependency is PyEphem. With the package installed the
 `pali-calendar` command is on the path; from a checkout,
-`.venv/bin/python -m pali_calendar.cli 2026` works too.
+`.venv/bin/python -m pali_calendar.cli 2026` works too. The commands below
+assume that venv is active (`source .venv/bin/activate`); without it, write
+`.venv/bin/python` where they say `python`.
 
 ## Usage
 
@@ -234,12 +236,19 @@ reading plan sets for that day.
     python tools/day_page.py --serve 8787       # then open http://127.0.0.1:8787/
     python tools/day_page.py --all 2027 --out out/day
 
-Served, `/` is today and `/YYYY-MM-DD` is any day, with `/next` and `/prev`
-stepping a day either way. `--all` writes one file per date plus an
-`index.html` for today, so a year can be dropped on any static host or read
-straight off disk with `python -m http.server -d out/day`. `--host 0.0.0.0`
-opens the server to the LAN, for a tablet on the same network. `--no-sinhala`
-drops the Sinhala script here too.
+`--serve` renders each request from the engine, so it needs the checkout and
+its venv, and it prints the URL it is listening on before it blocks in the
+foreground; Ctrl-C stops it. It takes the same `--site`, `--rule`, `--plan`
+and `--no-sinhala` as the one-shot form, defaulting to Colombo on the dusk
+rule. Served, `/` is today and `/YYYY-MM-DD` is any day, with `/next` and
+`/prev` stepping a day either way from today, while the links on the card
+itself always step from the date on show. A path that is not a day gets a
+short 404 in the same card, with links back to today. `--all` writes one file
+per date plus an `index.html` for today, with ordinary `.html` links between
+the dates, so a year can be dropped on any static host or read straight off
+disk with `python -m http.server -d out/day`. `--host 0.0.0.0` opens the
+server to the LAN, for a tablet on the same network. `--no-sinhala` drops the
+Sinhala script here too.
 
 Readings come from a plain text plan, one line a day, at
 `~/.config/pali-calendar/plan.txt` (`--plan` points elsewhere). Copy

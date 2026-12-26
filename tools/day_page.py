@@ -89,6 +89,9 @@ td.s a{color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}
 td.s a:hover{border-bottom-color:var(--accent)}
 tr.me td{color:var(--ink)}
 tr.me td.d{color:var(--ink);font-weight:600}
+code{font:.92em/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;
+background:var(--card);border:1px solid var(--line);border-radius:.25rem;
+padding:.05em .3em;white-space:nowrap}
 nav{display:flex;gap:1.2rem;margin:2rem 0 0;font-family:ui-sans-serif,system-ui,sans-serif;
 font-size:.85rem}
 nav a{color:var(--accent);text-decoration:none}
@@ -311,7 +314,7 @@ def render(d: dt.date, site=None, rule: str = "dusk", plan: dict | None = None,
            plan_path: str = PLAN_DEFAULT, served: bool = False,
            sinhala: bool = True) -> str:
     """The HTML card for one civil date."""
-    site = site or astro.get_site(astro.DEFAULT_SITE)
+    site = site or astro.DEFAULT_SITE
     plan = {} if plan is None else plan
     r = calendar.day_report(d, site, rule)
     glyph, one, two = _moon_line(r)
@@ -380,7 +383,7 @@ calendar and ICS export for the same place. Generated %(stamp)s.</footer>
                                   poya=r["poya_date"] == r["gregorian"]),
         "week": _week_rows(plan, d, site, rule),
         "prev": href(prev), "next": href(nxt),
-        "today": "/" if served else href(dt.date.today()),
+        "today": "/" if served else "index.html",
         "prevlabel": html.escape(_short(prev.isoformat())),
         "nextlabel": html.escape(_short(nxt.isoformat())),
         "rule": "sunset" if rule == "dusk" else "phase instant",
@@ -408,31 +411,101 @@ def write_month(site, rule: str, plan: dict, plan_path: str, year: int,
     return n
 
 
+def error_page(code: int, message: str, site_label: str = "",
+               hint: str = "", heading: str = "No such page",
+               kicker: str = "Not found") -> str:
+    """A bad address answered in the card's own clothes, not the stdlib stub."""
+    eyebrow = html.escape(site_label) + " &middot; Pali moon calendar" \
+        if site_label else "Pali moon calendar"
+    extra = ""
+    if hint:
+        extra = '<p class="l">%s</p>' % hint
+    return """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>%(code)d, Pali calendar</title>
+<style>%(css)s</style></head>
+<body><main>
+<p class="eyebrow">%(eyebrow)s</p>
+<h1>%(heading)s<span>%(code)d</span></h1>
+
+<div class="read"><p class="k">%(kicker)s</p>
+<p class="r">%(message)s</p>%(extra)s</div>
+
+<nav><a href="/">&larr; Today</a><a href="/prev">Yesterday</a>
+<a href="/next">Tomorrow</a></nav>
+
+<footer>One day per screen, not for printing, drawn from the same engine as the
+printed calendar.</footer>
+</main></body></html>
+""" % {"css": CSS, "code": code, "eyebrow": eyebrow,
+       "heading": heading, "kicker": kicker,
+       "message": html.escape(message), "extra": extra}
+
+
 def serve(port: int, site, rule: str, plan: dict, plan_path: str,
           sinhala: bool = True, host: str = "127.0.0.1") -> None:
+    from http import HTTPStatus
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
+        def _card(self):
+            """The card for this path, or None when the path is not a day."""
             path = self.path.split("?")[0].strip("/")
             today = dt.date.today()
-            if path in ("", "index.html", "today"):
-                d = today
-            elif path in ("next", "prev"):
-                d = today + dt.timedelta(days=1 if path == "next" else -1)
-            else:
-                try:
+            try:
+                if path in ("", "index.html", "today"):
+                    d = today
+                elif path in ("next", "prev"):
+                    d = today + dt.timedelta(days=1 if path == "next" else -1)
+                else:
                     d = dt.date.fromisoformat(path.rstrip(".html"))
-                except ValueError:
-                    self.send_error(404, "give a date as /YYYY-MM-DD")
-                    return
-            body = render(d, site, rule, plan, plan_path, served=True,
+            except ValueError:
+                return None
+            return render(d, site, rule, plan, plan_path, served=True,
                           sinhala=sinhala).encode()
-            self.send_response(200)
+
+        def _send(self, code, body, write=True):
+            self.send_response(code)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            if write:
+                self.wfile.write(body)
+
+        def do_GET(self):
+            body = self._card()
+            if body is None:
+                self.send_error(404, "There is no day at that address.")
+            else:
+                self._send(200, body)
+
+        def do_HEAD(self):
+            body = self._card()
+            if body is None:
+                self.send_error(404, "There is no day at that address.")
+            else:
+                self._send(200, body, write=False)
+
+        def send_error(self, code, message=None, explain=None):
+            """Answer in the card, so a mistyped address still looks a page."""
+            message = message or HTTPStatus(code).phrase
+            heading, kicker, hint = "Something went wrong", "Error", ""
+            if code == 404:
+                heading, kicker = "No such page", "Not found"
+                hint = ('A day is <code>/YYYY-MM-DD</code>, a step is '
+                        '<code>/prev</code> or <code>/next</code>, and '
+                        '<code>/</code> is today.')
+            body = error_page(code, message, site.label, hint,
+                              heading, kicker).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            if getattr(self, "command", None) != "HEAD":
+                self.wfile.write(body)
 
         def log_message(self, format, *args):
             sys.stderr.write("%s %s\n"
@@ -450,7 +523,9 @@ def serve(port: int, site, rule: str, plan: dict, plan_path: str,
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--date", help="YYYY-MM-DD (default today)")
-    ap.add_argument("--site", default=astro.DEFAULT_SITE)
+    ap.add_argument("--site", default=None,
+                    help="site key, in the same set as pali-calendar --list-sites"
+                    " (default %s)" % astro.DEFAULT_SITE.key)
     ap.add_argument("--rule", default="dusk", choices=("dusk", "phase"))
     ap.add_argument("--plan", default=PLAN_DEFAULT)
     ap.add_argument("--out", help="write here instead of stdout "
@@ -464,7 +539,7 @@ def main(argv=None) -> int:
                     help="drop the Sinhala script, as on the printed sheets")
     args = ap.parse_args(argv)
 
-    site = astro.get_site(args.site)
+    site = astro.get_site(args.site) if args.site else astro.DEFAULT_SITE
     plan = load_plan(args.plan)
     if not plan:
         print("no plan at %s; the page will show no readings" % args.plan,

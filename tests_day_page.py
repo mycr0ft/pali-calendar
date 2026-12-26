@@ -158,6 +158,40 @@ def main():
     check(re.search(r"[\u0d80-\u0dff]", card) is not None,
           "the default card lost the Sinhala script")
 
+    # The commands the README prints carry no --site, so the default has to
+    # resolve on its own. A Site object is not a key, and defaulting the
+    # option to astro.DEFAULT_SITE once made every documented command die.
+    out = subprocess.run(
+        [sys.executable, os.path.join(_ROOT, "tools", "day_page.py"),
+         "--plan", path, "--date", "2027-05-18"],
+        capture_output=True, text=True)
+    check(out.returncode == 0,
+          "day_page.py without --site exited %d: %s"
+          % (out.returncode, out.stderr.strip()[-200:]))
+    check("MN 12" in out.stdout,
+          "day_page.py without --site did not render 18 May 2027")
+    check(astro.get_site(astro.DEFAULT_SITE) is astro.DEFAULT_SITE,
+          "get_site did not pass a Site object straight through")
+
+    # A year written for a static host: every page present, index.html for
+    # today, and a Today link that resolves inside the dump even when the
+    # dump year is not this year.
+    import glob
+    dump = os.path.join(tempfile.mkdtemp(), "day")
+    n = day_page.write_month(site, "dusk", plan, path, 2027, dump)
+    check(n == 365, "the 2027 batch wrote %d pages, want 365" % n)
+    files = glob.glob(os.path.join(dump, "*.html"))
+    check(len(files) == 366, "the dump holds %d html files, want 365 + index"
+          % len(files))
+    with open(os.path.join(dump, "index.html"), encoding="utf-8") as fh:
+        check(date.today().strftime("%A") in fh.read(),
+              "index.html is not today's card")
+    with open(os.path.join(dump, "2027-05-19.html"), encoding="utf-8") as fh:
+        page = fh.read()
+    for link in re.findall(r'href="([^"/:]+\.html)"', page):
+        check(os.path.exists(os.path.join(dump, link)),
+              "the static page links %r, which is not in the dump" % link)
+
     # The server, on a port the kernel hands us, for two dates and a 404.
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
@@ -189,6 +223,12 @@ def main():
             check(False, "a nonsense path was served instead of a 404")
         except urllib.error.HTTPError as exc:
             check(exc.code == 404, "a nonsense path gave %d, want 404" % exc.code)
+            page = exc.read().decode()
+            check(exc.headers.get("Content-Type") == "text/html; charset=utf-8",
+                  "the 404 did not come back as html")
+            check("--bg:#f6f4ef" in page and "No such page" in page,
+                  "the 404 is bare, not dressed in the card's css")
+            check('href="/"' in page, "the 404 offers no way back to today")
     finally:
         proc.terminate()
         proc.wait(timeout=5)
